@@ -1,4 +1,4 @@
-// A Player's animal and colour, the same on the race track, in the
+// A Player's animal and color, the same on the race track, in the
 // Notifications and on the Start button.
 
 const ANIMALS = ['🦊', '🐸', '🐼', '🦄', '🐙', '🐝', '🐧', '🦖', '🐯', '🐨', '🦉', '🐢']
@@ -7,7 +7,7 @@ const COLORS = [
   '#4CC9F0', '#4361EE', '#9B5DE5', '#F15BB5', '#00BBF9'
 ]
 
-// The same Username gets the same animal and colour on every client.
+// The same Username gets the same animal and color on every client.
 const hashName = name =>
   [...name].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 7)
 
