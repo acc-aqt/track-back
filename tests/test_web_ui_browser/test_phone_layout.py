@@ -3,11 +3,11 @@
 import json
 from typing import Any
 
-from playwright.sync_api import Locator, Page, WebSocketRoute, expect
+from playwright.sync_api import Locator, Page, ViewportSize, WebSocketRoute, expect
 
 from .fake_socket import host_a_game_with_a_fake_socket, send, your_turn
 
-PHONE = {"width": 390, "height": 844}
+PHONE: ViewportSize = {"width": 390, "height": 844}
 MESSAGE_ARRIVAL_MS = 200
 LANDED_SONG = {"title": "Landed Song", "artist": "Landed Artist", "release_year": 2024}
 
