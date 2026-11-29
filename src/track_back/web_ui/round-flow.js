@@ -94,7 +94,7 @@ const CONFETTI_COLORS = [
 ]
 
 function celebrate () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     return
   }
   const confetti = document.createElement('div')
@@ -113,6 +113,39 @@ function celebrate () {
   }
   document.body.append(confetti)
   setTimeout(() => confetti.remove(), CONFETTI_TIME)
+}
+
+const prefersReducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// How far the Timeline must scroll to show the row, including the room its
+// scroll-margin-top asks for above it; 0 if it is already in view.
+function scrollNeededFor (row, timeline) {
+  const view = timeline.getBoundingClientRect()
+  const top = view.top + timeline.clientTop
+  const bottom = top + timeline.clientHeight
+  const box = row.getBoundingClientRect()
+  const above = box.top - parseFloat(getComputedStyle(row).scrollMarginTop) - top
+  const below = box.bottom - bottom
+  if (above < 0) {
+    return above
+  }
+  return below > 0 ? Math.min(below, above) : 0
+}
+
+// Scrolls the Timeline, never the page, as little as needed to show the row.
+function revealInTimeline (row) {
+  if (!row) {
+    return
+  }
+  const timeline = document.getElementById('songTimeline')
+  const delta = scrollNeededFor(row, timeline)
+  if (delta !== 0) {
+    timeline.scrollTo({
+      top: timeline.scrollTop + delta,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+    })
+  }
 }
 
 function showTimeline (list) {
@@ -140,8 +173,8 @@ function createDragDrop (sendGuess, log) {
       filter: ':not(#new-song)',
       preventOnFilter: true,
       scroll: true,
-      scrollSensitivity: 300,
-      scrollSpeed: 5,
+      scrollSensitivity: 80,
+      scrollSpeed: 10,
       onAdd: evt => {
         if (evt.item.id === 'new-song') {
           setEnabled(false)
@@ -203,6 +236,7 @@ function showWrongGuess (data) {
   } else {
     timeline.appendChild(wrongSongEl)
   }
+  revealInTimeline(wrongSongEl)
 
   setTimeout(() => {
     wrongSongEl.classList.add('fade-out')
@@ -267,13 +301,14 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
 
     screen.showScreen('playing')
-    document
-      .getElementById('songTimeline')
-      .replaceChildren(...list.map(s => buildSongEntry(s)))
+    const timeline = document.getElementById('songTimeline')
+    timeline.replaceChildren(...list.map(s => buildSongEntry(s)))
 
     if (data.result === 'wrong') {
       showWrongGuess(data)
       pauseAfterWrongGuess()
+    } else {
+      revealInTimeline(timeline.children[Number(data.last_index ?? 0)])
     }
   }
 

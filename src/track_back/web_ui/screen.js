@@ -1,29 +1,36 @@
-// Owns which sections of the page are visible, using only the `hidden` attribute.
+// Owns which sections of the page are visible, using the `hidden` attribute,
+// and marks the playing and game-over screens on the body for their layout.
 // One screen shows at a time: setup, Lobby, playing or game over.
 
 const SECTIONS = [
+  'controls-server',
+  'controls',
   'controls-new-or-join',
   'joinGameConfigBox',
   'controls-waiting-for-start',
   'controls-start',
   'lobby-qr',
   'game',
-  'timelineHeader',
   'progress',
   'songTimeline',
+  'raceBox',
   'newSongContainer',
   'winnerHeader'
 ]
 
-const TIMELINE = ['game', 'timelineHeader', 'progress', 'songTimeline']
+const TIMELINE = ['game', 'progress', 'songTimeline', 'raceBox']
+const GAME_SCREENS = ['playing', 'gameOver']
 
 let current = null
 let lobbyQrLoaded = false
+let serverUrlAsked = false
 
 const visibleSections = (screen, { hostAndJoin, sessionChoice, isHost, newSong }) => {
   switch (screen) {
     case 'setup':
       return [
+        serverUrlAsked && 'controls-server',
+        'controls',
         hostAndJoin && 'controls-new-or-join',
         sessionChoice && 'joinGameConfigBox'
       ]
@@ -53,6 +60,7 @@ export function showScreen (
   for (const id of SECTIONS) {
     document.getElementById(id).hidden = !visible.has(id)
   }
+  document.body.classList.toggle('in-game', GAME_SCREENS.includes(screen))
 }
 
 export const currentScreen = () => current?.screen ?? null
@@ -60,6 +68,17 @@ export const currentScreen = () => current?.screen ?? null
 const refresh = () => {
   if (current) {
     showScreen(current.screen, current.options)
+  }
+}
+
+// Without the server's configuration script, the setup screen asks for the
+// server URL. Before any screen is shown, the page is on the setup screen.
+export function askForServerUrl (ask) {
+  serverUrlAsked = ask
+  if (current) {
+    refresh()
+  } else {
+    document.getElementById('controls-server').hidden = !ask
   }
 }
 

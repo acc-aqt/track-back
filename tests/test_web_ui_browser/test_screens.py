@@ -11,6 +11,7 @@ SONG = {"title": "Song", "artist": "Artist", "release_year": 1999}
 def screen_sections(page: Page) -> dict[str, list[Locator]]:
     return {
         "setup": [
+            page.get_by_label("Username"),
             page.get_by_role("button", name="Host a Game"),
             page.get_by_role("button", name="Join a Game"),
         ],
@@ -20,7 +21,7 @@ def screen_sections(page: Page) -> dict[str, list[Locator]]:
             page.get_by_alt_text("QR code to join this Game Session"),
         ],
         "playing": [
-            page.get_by_text("Your TrackBack Timeline"),
+            page.locator("#songTimeline"),
             page.get_by_role("progressbar", name="Your progress"),
         ],
         "game over": [page.get_by_text("You win!")],
@@ -55,7 +56,7 @@ def answer_start_with_a_conflict(route: Route) -> None:
 def test_a_failed_start_keeps_the_host_in_the_lobby(page: Page, base_url: str) -> None:
     page.route("**/start", answer_start_with_a_conflict)
     host_a_game_to_one_song(page, base_url)
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Connected to game session.")
 
     page.get_by_role("button", name="Start!").click()
 
@@ -124,3 +125,24 @@ def test_a_guess_request_after_a_wrong_guess_does_not_hide_the_winner(
 
     expect_only_visible(page, "playing", "game over")
     expect(page.get_by_text("Drag the song")).to_be_hidden()
+
+
+def test_a_typed_in_server_url_shows_only_on_the_setup_screen(
+    page: Page, base_url: str
+) -> None:
+    page.route("**/server_config.js", lambda route: route.abort())
+    page.goto(base_url)
+    server_field = page.get_by_label("Server")
+    expect(server_field).to_be_visible()
+    server_field.fill("")
+
+    page.get_by_label("Username").fill("alice")
+    page.get_by_role("button", name="Edit").click()
+    page.get_by_label("Target Song Count").fill("1")
+    page.get_by_role("button", name="Host a Game").click()
+    expect(page.get_by_role("button", name="Start!")).to_be_visible()
+    expect(server_field).to_be_hidden()
+
+    page.get_by_role("button", name="Start!").click()
+    expect(page.locator("#new-song")).to_be_visible()
+    expect(server_field).to_be_hidden()

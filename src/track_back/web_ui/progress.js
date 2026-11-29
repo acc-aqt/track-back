@@ -1,7 +1,7 @@
-// Shows how close each Player is to the Target Song Count: the own rainbow bar
-// and the race track with one row per Player.
+// Shows how close each Player is to the Target Song Count: the own progress
+// line with the rainbow bar, and the race track with one row per Player.
 
-import { animalOf, colorOf } from './player-identity.js'
+import { animalOf, colorOf, playerChip } from './player-identity.js'
 
 const state = {
   target: null,
@@ -58,9 +58,20 @@ function buildBar (count, target) {
   bar.setAttribute('aria-valuenow', String(count))
   bar.setAttribute('aria-valuetext', `${count} of ${target} Songs`)
   bar.append(element('div', 'progress-fill'), decoration('progress-rocket', '🚀'))
+  return bar
+}
+
+function buildOwnLine (count, target) {
+  const player = element('span', 'progress-player')
+  player.append(playerChip(state.ownName), element('span', 'progress-name', state.ownName))
 
   const row = element('div', 'progress-row')
-  row.append(bar, element('span', 'progress-count', `${count} / ${target}`))
+  row.append(
+    player,
+    buildBar(count, target),
+    element('span', 'progress-count', `${count} / ${target}`),
+    element('span', 'progress-milestone', milestone(count, target))
+  )
   return row
 }
 
@@ -99,22 +110,19 @@ const byProgress = (a, b) =>
 
 function render ({ bounce = false } = {}) {
   const box = document.getElementById('progress')
+  const race = document.getElementById('race')
   if (!state.target) {
     box.replaceChildren()
+    race.replaceChildren()
     return
   }
   const ownCount = countOf(state.ownName)
 
-  const text = element('p', 'progress-milestone', milestone(ownCount, state.target))
-
-  const race = element('ol', 'race')
-  race.setAttribute('aria-label', 'Race')
-  race.append(...[...state.players.values()].sort(byProgress).map(buildRaceRow))
-
   box.classList.toggle('one-more', ownCount === state.target - 1)
-  const bar = buildBar(ownCount, state.target)
-  bar.classList.toggle('bounce', bounce)
-  box.replaceChildren(bar, text, race)
+  const line = buildOwnLine(ownCount, state.target)
+  line.classList.toggle('bounce', bounce)
+  box.replaceChildren(line)
+  race.replaceChildren(...[...state.players.values()].sort(byProgress).map(buildRaceRow))
 }
 
 const setPlayer = (name, changes) => {

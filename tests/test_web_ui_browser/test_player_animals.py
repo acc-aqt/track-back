@@ -127,6 +127,7 @@ def test_a_player_has_the_same_animal_and_colour_on_the_race_track_and_in_notifi
             },
         )
 
+    page.get_by_text("📬 Notifications", exact=True).click()
     race = page.get_by_role("list", name="Race")
     for name, colour in [("bob", BOB_ORANGE), ("carol", CAROL_YELLOW)]:
         runner = race.get_by_role("listitem").filter(has_text=name).get_by_text("🐼")

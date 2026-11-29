@@ -71,7 +71,7 @@ def test_hosting_uses_values_edited_before_closing(page: Page, base_url: str) ->
     page.get_by_role("button", name="Host a Game").click()
 
     expect(page.get_by_role("button", name="Start!")).to_be_visible()
-    expect(page.get_by_text("Joined game: Friday Party")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Joined game: Friday Party")
     sessions = httpx.get(f"{base_url}/list-sessions").json()["sessions"]
     assert sessions == ["Friday Party"]
 
@@ -150,7 +150,7 @@ def test_default_name_follows_the_username_typed_after_opening(
 
     page.get_by_role("button", name="Host a Game").click()
 
-    expect(page.get_by_text("Joined game: Game-by-Alice")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Joined game: Game-by-Alice")
 
 
 def test_edited_name_stays_when_the_username_changes(page: Page, base_url: str) -> None:
