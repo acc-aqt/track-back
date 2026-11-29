@@ -84,3 +84,38 @@ def test_the_dropped_song_stays_in_place_until_the_guess_result_arrives(
     )
     expect(dropped_song).to_be_hidden()
     expect(timeline.get_by_text("Song", exact=True)).to_have_count(2)
+
+
+def test_a_guess_the_server_answers_with_an_error_can_be_made_again(
+    page: Page, base_url: str
+) -> None:
+    sockets = host_a_game_with_fake_sockets(page, base_url)
+    messages: list[dict[str, object]] = []
+    sockets[0].on_message(lambda message: messages.append(json.loads(message)))
+    sockets[0].send(json.dumps({"type": "your_turn", "song_list": [SONG]}))
+    timeline = page.locator("#songTimeline")
+    page.locator("#new-song").drag_to(timeline)
+    expect(timeline.locator("#new-song")).to_be_visible()
+
+    sockets[0].send(json.dumps({"type": "error", "message": "Music Service failed."}))
+
+    expect(page.locator("#newSongContainer #new-song")).to_be_visible()
+    expect(timeline.locator("#new-song")).to_have_count(0)
+    page.locator("#new-song").drag_to(timeline)
+    expect(timeline.locator("#new-song")).to_be_visible()
+    page.wait_for_timeout(MESSAGE_ARRIVAL_MS)
+    assert [m["type"] for m in messages if m["type"] == "guess"] == ["guess", "guess"]
+
+
+def test_an_error_after_the_game_is_over_does_not_bring_the_new_song_back(
+    page: Page, base_url: str
+) -> None:
+    sockets = host_a_game_with_fake_sockets(page, base_url)
+    sockets[0].send(json.dumps({"type": "your_turn", "song_list": [SONG]}))
+    page.locator("#new-song").drag_to(page.locator("#songTimeline"))
+
+    sockets[0].send(json.dumps({"type": "game_over", "winner": "bob"}))
+    sockets[0].send(json.dumps({"type": "error", "message": "Game not running."}))
+
+    expect(page.get_by_text("Game not running.")).to_be_visible()
+    expect(page.locator("#newSongContainer #new-song")).to_have_count(0)

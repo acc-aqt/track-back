@@ -100,10 +100,12 @@ function showTimeline (list) {
 }
 
 // Created once; enabled for each Round until its Guess is sent. A Guess that
-// could not be sent puts the new Song back so the Player can guess again.
+// could not be sent, or that the server answered with an error, puts the new
+// Song back so the Player can guess again.
 function createDragDrop (sendGuess, log) {
   const timeline = document.getElementById('songTimeline')
   const newSongContainer = document.getElementById('newSongContainer')
+  let sentSong = null
 
   const sortables = [
     new Sortable(timeline, {
@@ -122,10 +124,11 @@ function createDragDrop (sendGuess, log) {
           setEnabled(false)
           // A sent Guess leaves the dropped Song in place until its result
           // redraws the Timeline.
-          if (!sendGuess(evt.newIndex)) {
-            newSongContainer.appendChild(evt.item)
+          if (sendGuess(evt.newIndex)) {
+            sentSong = evt.item
+          } else {
+            putBack(evt.item)
             log('❌ Not connected to the server. Place the Song again once reconnected.')
-            setEnabled(true)
           }
         }
       },
@@ -149,7 +152,20 @@ function createDragDrop (sendGuess, log) {
     }
   }
 
-  return { setEnabled }
+  function putBack (song) {
+    newSongContainer.appendChild(song)
+    setEnabled(true)
+  }
+
+  // Once a Guess result or a new Round redraws the Timeline, the sent Song is gone.
+  function retrySentGuess () {
+    if (sentSong && timeline.contains(sentSong)) {
+      putBack(sentSong)
+    }
+    sentSong = null
+  }
+
+  return { setEnabled, retrySentGuess }
 }
 
 function showWrongGuess (data) {
@@ -251,6 +267,13 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
   }
 
+  // The server answered the sent Guess, if any, with an error instead of a result.
+  function guessFailed () {
+    if (!over) {
+      dragDrop.retrySentGuess()
+    }
+  }
+
   function rejoin (data) {
     showTimeline(data.song_list || [])
     showProgress(data)
@@ -275,5 +298,5 @@ export function createRoundFlow ({ log, sendGuess }) {
     )
   }
 
-  return { guessRequest, guessResult, rejoin, gameOver }
+  return { guessRequest, guessResult, guessFailed, rejoin, gameOver }
 }

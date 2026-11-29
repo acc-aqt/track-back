@@ -129,7 +129,10 @@ const serverMessageHandlers = {
       log(`👋🏻 ${data.message}`, data.user_name)
     }
   },
-  error: data => log(`🚨 Error: ${data.message}`),
+  error: data => {
+    log(`🚨 Error: ${data.message}`)
+    roundFlow.guessFailed()
+  },
   other_player_guess: data => {
     progress.setCount(data.player, data.song_count)
     log(data.message, data.player)
