@@ -334,3 +334,19 @@ def test_a_wrong_guess_in_the_first_gap_leaves_the_oldest_label_uncovered(
 
     expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
     assert wrong_guess_badge_top(page) >= oldest_label_bottom(page)
+
+
+def test_a_guess_result_on_a_short_screen_scrolls_the_timeline_but_not_the_page(
+    page: Page, base_url: str
+) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    socket = play_a_round_on_a_phone(page, base_url)
+    page.set_viewport_size({"width": 844, "height": 300})
+    assert page_scroll_room(page) > 0
+
+    send(socket, guess_result("wrong", timeline_songs(15), index=15))
+
+    expect(timeline(page).get_by_text("Landed Song")).to_be_visible()
+    page.wait_for_timeout(MESSAGE_ARRIVAL_MS)
+    assert timeline_scroll_position(page) > 0
+    assert page.evaluate("window.scrollY") == 0

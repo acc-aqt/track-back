@@ -118,12 +118,35 @@ function celebrate () {
 const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// Scrolls the Timeline as little as needed to show the row.
-const revealInTimeline = row =>
-  row?.scrollIntoView({
-    block: 'nearest',
-    behavior: prefersReducedMotion() ? 'auto' : 'smooth'
-  })
+// How far the Timeline must scroll to show the row, including the room its
+// scroll-margin-top asks for above it; 0 if it is already in view.
+function scrollNeededFor (row, timeline) {
+  const view = timeline.getBoundingClientRect()
+  const top = view.top + timeline.clientTop
+  const bottom = top + timeline.clientHeight
+  const box = row.getBoundingClientRect()
+  const above = box.top - parseFloat(getComputedStyle(row).scrollMarginTop) - top
+  const below = box.bottom - bottom
+  if (above < 0) {
+    return above
+  }
+  return below > 0 ? Math.min(below, above) : 0
+}
+
+// Scrolls the Timeline, never the page, as little as needed to show the row.
+function revealInTimeline (row) {
+  if (!row) {
+    return
+  }
+  const timeline = document.getElementById('songTimeline')
+  const delta = scrollNeededFor(row, timeline)
+  if (delta !== 0) {
+    timeline.scrollTo({
+      top: timeline.scrollTop + delta,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+    })
+  }
+}
 
 function showTimeline (list) {
   screen.showScreen('playing')
