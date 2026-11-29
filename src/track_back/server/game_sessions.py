@@ -133,6 +133,7 @@ class GameSession:
         if rejection := self.game_logic.check_guess(username, index):
             return [to_player(username, error_message(rejection.reason))]
         song = await self.round_song.get()
+        # Judging checks the Guess again: another Guess may have won while this one waited.
         result = self.game_logic.handle_guess(username, index, song)
         if isinstance(result, GuessRejected):
             return [to_player(username, error_message(result.reason))]

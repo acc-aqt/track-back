@@ -183,9 +183,11 @@ def _receive_guess_result(ws: WebSocketTestSession) -> dict[str, Any]:
     return message
 
 
-def _create(client: TestClient, session_name: str, *user_names: str) -> None:
+def _create(
+    client: TestClient, session_name: str, *user_names: str, target: int = 3
+) -> None:
     response = client.post(
-        "/create", json={"game_id": session_name, "target_song_count": 3}
+        "/create", json={"game_id": session_name, "target_song_count": target}
     )
     assert response.status_code == 201
     for user_name in user_names:
@@ -262,6 +264,27 @@ def test_a_guess_made_while_the_song_is_being_read_waits_for_it() -> None:
 
         assert _receive(alice)["last_song"]["title"] == "Yesterday"
         assert music_service.reads == 1
+
+
+def test_a_guess_waiting_for_the_song_is_rejected_if_another_guess_wins_first() -> None:
+    music_service = GatedMusicService()
+    client = _client_for(music_service)
+    _create(client, "party", "alice", "bob", target=1)
+
+    with (
+        client.websocket_connect("/ws/party/alice") as alice,
+        client.websocket_connect("/ws/party/bob") as bob,
+    ):
+        _start(client, "party", alice, bob)
+        alice.send_json({"type": "guess", "index": 0})
+        bob.send_json({"type": "guess", "index": 0})
+        assert music_service.wait_for_reads(1)
+        music_service.gate.set()
+
+        assert _receive(alice)["game_over"] is True
+        bob_messages = [_receive(bob) for _ in range(3)]
+        assert {"type": "error", "message": "Game not running."} in bob_messages
+        assert "guess_result" not in [message["type"] for message in bob_messages]
 
 
 def test_every_guess_in_a_round_is_judged_against_the_same_song(
