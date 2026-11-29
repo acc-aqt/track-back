@@ -150,8 +150,8 @@ function createDragDrop (sendGuess, log) {
       filter: ':not(#new-song)',
       preventOnFilter: true,
       scroll: true,
-      scrollSensitivity: 300,
-      scrollSpeed: 5,
+      scrollSensitivity: 80,
+      scrollSpeed: 10,
       onAdd: evt => {
         if (evt.item.id === 'new-song') {
           setEnabled(false)
