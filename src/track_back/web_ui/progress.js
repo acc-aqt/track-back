@@ -111,7 +111,7 @@ function buildRaceRow (player) {
 }
 
 const byProgress = (a, b) =>
-  b.count - a.count || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  b.count - a.count || a.name.localeCompare(b.name)
 
 function render ({ bounce = false } = {}) {
   const box = document.getElementById('progress')
