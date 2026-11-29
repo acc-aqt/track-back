@@ -89,6 +89,10 @@ def test_manual_join_after_disconnect_then_connect(
                 "There are now 2 players: alice, bob.",
                 "song_list": [],
                 "user_name": "bob",
+                "target_song_count": 2,
+                "other_players": [
+                    {"name": "alice", "song_list": [], "connected": True}
+                ],
             }
 
 
@@ -115,6 +119,10 @@ def test_rejoin_after_guessing_sends_timeline_only(
             assert rejoined["type"] == "player_rejoined"
             assert rejoined["user_name"] == "bob"
             assert rejoined["song_list"] == [YESTERDAY]
+            assert rejoined["target_song_count"] == 2
+            assert rejoined["other_players"] == [
+                {"name": "alice", "song_list": [], "connected": True}
+            ]
             assert _receive(alice)["type"] == "player_rejoined"
 
             alice.send_json({"type": "guess", "index": 0})

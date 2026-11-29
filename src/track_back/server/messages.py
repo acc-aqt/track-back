@@ -145,13 +145,20 @@ def player_joined_message(user_name: str, player_names: list[str]) -> dict[str, 
     }
 
 
-def player_rejoined_message(player: Player, player_names: list[str]) -> dict[str, Any]:
+def player_rejoined_message(
+    player: Player,
+    player_names: list[str],
+    other_players: list[Player],
+    target_song_count: int,
+) -> dict[str, Any]:
     """Build the message announcing a player back in the running game."""
     return {
         "type": MessageType.PLAYER_REJOINED,
         "message": f"{player.name} re-joined the game! {_players_summary(player_names)}",
         "song_list": _timeline(player.timeline),
         "user_name": player.name,
+        "target_song_count": target_song_count,
+        "other_players": [_player_entry(other) for other in other_players],
     }
 
 

@@ -114,7 +114,12 @@ class GameSession:
 
         player = self._rejoining_player(username)
         player.is_connected = True
-        rejoined = player_rejoined_message(player, self._player_names())
+        rejoined = player_rejoined_message(
+            player,
+            self._player_names(),
+            self._other_players(player),
+            self.game_logic.target_song_count,
+        )
         if self.game_logic.owes_guess(username):
             return [
                 welcome,

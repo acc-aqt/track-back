@@ -202,6 +202,10 @@ def test_disconnect_and_rejoin_are_broadcast(
                 "There are now 2 players: alice, bob.",
                 "song_list": [],
                 "user_name": "bob",
+                "target_song_count": 2,
+                "other_players": [
+                    {"name": "alice", "song_list": [], "connected": True}
+                ],
             }
 
 
