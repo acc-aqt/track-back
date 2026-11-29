@@ -494,9 +494,13 @@ body.in-game #songTimeline {
 }
 
 .race {
+  --race-row-height: 24px;
+  --race-gap: 4px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--race-gap);
+  max-height: calc(4 * var(--race-row-height) + 3 * var(--race-gap));
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -504,11 +508,12 @@ body.in-game #songTimeline {
 
 .race-row {
   --runner-size: 20px;
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: minmax(3rem, 6.5rem) 1fr auto;
   align-items: center;
   gap: 0.4rem;
-  height: 24px;
+  height: var(--race-row-height);
   padding: 0 0.5rem;
   border-radius: 999px;
   background: var(--race-row);

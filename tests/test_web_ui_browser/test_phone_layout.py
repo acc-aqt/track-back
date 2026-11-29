@@ -274,6 +274,26 @@ def test_the_race_sits_below_the_timeline_and_is_open_by_default(
     assert top_of(race(page)) > top_of(timeline(page))
 
 
+def test_a_race_of_many_players_scrolls_on_its_own_and_keeps_the_page_fitting(
+    page: Page, base_url: str
+) -> None:
+    page.set_viewport_size(PHONE)
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+    many_others = {f"player{n}": n for n in range(1, 12)}
+
+    send(
+        socket, your_turn(timeline_songs(15), target_song_count=20, others=many_others)
+    )
+
+    expect(race(page).get_by_role("listitem")).to_have_count(12)
+    assert page_scroll_room(page) == 0
+    race_box = race(page).bounding_box()
+    assert race_box is not None
+    assert race_box["height"] <= 5 * 28
+    scroll_room = race(page).evaluate("el => el.scrollHeight - el.clientHeight")
+    assert scroll_room > 0
+
+
 def test_the_race_can_be_collapsed(page: Page, base_url: str) -> None:
     play_a_round_on_a_phone(page, base_url)
 
