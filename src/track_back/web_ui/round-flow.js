@@ -94,7 +94,7 @@ const CONFETTI_COLORS = [
 ]
 
 function celebrate () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     return
   }
   const confetti = document.createElement('div')
@@ -114,6 +114,16 @@ function celebrate () {
   document.body.append(confetti)
   setTimeout(() => confetti.remove(), CONFETTI_TIME)
 }
+
+const prefersReducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Scrolls the Timeline as little as needed to show the row.
+const revealInTimeline = row =>
+  row?.scrollIntoView({
+    block: 'nearest',
+    behavior: prefersReducedMotion() ? 'auto' : 'smooth'
+  })
 
 function showTimeline (list) {
   screen.showScreen('playing')
@@ -203,6 +213,7 @@ function showWrongGuess (data) {
   } else {
     timeline.appendChild(wrongSongEl)
   }
+  revealInTimeline(wrongSongEl)
 
   setTimeout(() => {
     wrongSongEl.classList.add('fade-out')
@@ -267,13 +278,14 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
 
     screen.showScreen('playing')
-    document
-      .getElementById('songTimeline')
-      .replaceChildren(...list.map(s => buildSongEntry(s)))
+    const timeline = document.getElementById('songTimeline')
+    timeline.replaceChildren(...list.map(s => buildSongEntry(s)))
 
     if (data.result === 'wrong') {
       showWrongGuess(data)
       pauseAfterWrongGuess()
+    } else {
+      revealInTimeline(timeline.children[Number(data.last_index ?? 0)])
     }
   }
 

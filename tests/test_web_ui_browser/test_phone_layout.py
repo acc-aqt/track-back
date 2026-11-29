@@ -9,6 +9,7 @@ from .fake_socket import host_a_game_with_a_fake_socket, send, your_turn
 
 PHONE = {"width": 390, "height": 844}
 MESSAGE_ARRIVAL_MS = 200
+LANDED_SONG = {"title": "Landed Song", "artist": "Landed Artist", "release_year": 2024}
 
 
 def timeline_songs(count: int) -> list[dict[str, Any]]:
@@ -128,3 +129,41 @@ def test_the_timeline_keeps_its_scroll_position_when_a_new_round_redraws_it(
 
     assert timeline_scroll_position(page) == scrolled
 
+
+def guess_result(
+    result: str, song_list: list[dict[str, Any]], index: int
+) -> dict[str, Any]:
+    return {
+        "type": "guess_result",
+        "result": result,
+        "message": "Guess done.",
+        "last_song": LANDED_SONG,
+        "last_index": str(index),
+        "song_list": song_list,
+        "other_players": [],
+        "game_over": False,
+        "winner": "",
+        "target_song_count": 20,
+    }
+
+
+def test_a_correct_guess_scrolls_the_timeline_to_where_the_song_landed(
+    page: Page, base_url: str
+) -> None:
+    socket = play_a_round_on_a_phone(page, base_url)
+
+    send(
+        socket, guess_result("correct", [*timeline_songs(15), LANDED_SONG], index=15)
+    )
+
+    expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
+
+
+def test_a_wrong_guess_scrolls_the_timeline_to_show_it(
+    page: Page, base_url: str
+) -> None:
+    socket = play_a_round_on_a_phone(page, base_url)
+
+    send(socket, guess_result("wrong", timeline_songs(15), index=15))
+
+    expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
