@@ -173,9 +173,6 @@ function showWrongGuess (data) {
   const guessedIndex = Number(data.last_index ?? 0)
 
   const wrongSongEl = buildSongEntry(data.last_song || {}, 'wrong-guess')
-  const wrongLabel = document.createElement('span')
-  wrongLabel.className = 'wrong-label'
-  wrongSongEl.prepend(wrongLabel)
 
   const children = timeline.children
   if (guessedIndex >= 0 && guessedIndex < children.length) {

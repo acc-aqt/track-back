@@ -73,3 +73,9 @@ def test_a_wrong_guess_row_shows_the_songs_real_release_year(
 
     wrong_row = page.locator("#songTimeline .song-entry", has_text="Wrong Song")
     expect(wrong_row.locator(".year-badge")).to_have_text("1987")
+    right_row = page.locator("#songTimeline .song-entry", has_text="Old Song")
+    wrong_badge = wrong_row.locator(".year-badge").bounding_box()
+    right_badge = right_row.locator(".year-badge").bounding_box()
+    assert wrong_badge is not None
+    assert right_badge is not None
+    assert wrong_badge["x"] == right_badge["x"]
