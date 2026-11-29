@@ -12,11 +12,12 @@ const SECTIONS = [
   'game',
   'progress',
   'songTimeline',
+  'raceBox',
   'newSongContainer',
   'winnerHeader'
 ]
 
-const TIMELINE = ['game', 'progress', 'songTimeline']
+const TIMELINE = ['game', 'progress', 'songTimeline', 'raceBox']
 const GAME_SCREENS = ['playing', 'gameOver']
 
 let current = null

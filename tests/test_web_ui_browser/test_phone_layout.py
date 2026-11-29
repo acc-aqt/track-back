@@ -167,3 +167,41 @@ def test_a_wrong_guess_scrolls_the_timeline_to_show_it(
     send(socket, guess_result("wrong", timeline_songs(15), index=15))
 
     expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
+
+
+def top_of(locator: Locator) -> float:
+    box = locator.bounding_box()
+    assert box is not None
+    return box["y"]
+
+
+def race(page: Page) -> Locator:
+    return page.get_by_role("list", name="Race")
+
+
+def test_the_own_progress_line_sits_above_the_new_song_and_names_the_player(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    progress_line = page.get_by_role("region", name="Progress")
+    expect(progress_line).to_contain_text("alice")
+    expect(progress_line).to_contain_text("Almost there!")
+    assert top_of(page.get_by_role("progressbar")) < top_of(page.locator("#new-song"))
+
+
+def test_the_race_sits_below_the_timeline_and_is_open_by_default(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    expect(race(page)).to_be_visible()
+    assert top_of(race(page)) > top_of(timeline(page))
+
+
+def test_the_race_can_be_collapsed(page: Page, base_url: str) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    page.get_by_text("Race", exact=True).click()
+
+    expect(race(page)).to_be_hidden()
