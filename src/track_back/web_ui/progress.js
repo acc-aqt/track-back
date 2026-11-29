@@ -23,7 +23,6 @@ const colorOf = name => COLORS[Math.floor(hashName(name) / RUNNERS.length) % COL
 
 const countOf = name => state.players.get(name)?.count ?? 0
 
-// How far along the track a count is, from 0 to 1, for the stylesheet.
 const setProgress = (el, count) =>
   el.style.setProperty('--progress', String(Math.min(1, count / state.target)))
 
@@ -143,8 +142,6 @@ export function setOwnName (name) {
   state.ownName = name
 }
 
-// `ownCount` is the own song count; `others` is the list of the other Players
-// as the server sends them.
 export function setAll ({ target, ownCount, others = [] }) {
   const grew = state.target !== null && ownCount > countOf(state.ownName)
   state.target = target
