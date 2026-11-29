@@ -150,7 +150,7 @@ export function setAll ({ target, ownCount, others = [] }) {
   for (const player of others) {
     setPlayer(player.name, {
       count: (player.song_list || []).length,
-      connected: player.connected !== false
+      connected: player.connected
     })
   }
   render({ bounce: grew })
