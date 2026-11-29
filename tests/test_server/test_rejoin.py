@@ -66,6 +66,8 @@ def test_websocket_reconnect_without_join_restores_player(
             "message": "Place the new Song in your Timeline!",
             "next_player": "bob",
             "song_list": [],
+            "target_song_count": 2,
+            "other_players": [{"name": "alice", "song_list": [], "connected": True}],
         }
         assert _receive(alice)["type"] == "player_rejoined"
         assert client.get("/list-sessions").json() == {"sessions": []}

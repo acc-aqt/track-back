@@ -91,6 +91,8 @@ def test_start_and_next_round_send_your_turn(
             "message": "Place the new Song in your Timeline!",
             "next_player": "alice",
             "song_list": [],
+            "target_song_count": 2,
+            "other_players": [{"name": "bob", "song_list": [], "connected": True}],
         }
         assert _receive(ws2)["next_player"] == "bob"
 
@@ -112,6 +114,10 @@ def test_start_and_next_round_send_your_turn(
             "message": "New round! Make your guess!",
             "next_player": "alice",
             "song_list": [YESTERDAY],
+            "target_song_count": 2,
+            "other_players": [
+                {"name": "bob", "song_list": [YESTERDAY], "connected": True}
+            ],
         }
         assert _receive(ws2)["type"] == "your_turn"
 
@@ -183,6 +189,10 @@ def test_disconnect_and_rejoin_are_broadcast(
                 "message": "Place the new Song in your Timeline!",
                 "next_player": "bob",
                 "song_list": [],
+                "target_song_count": 2,
+                "other_players": [
+                    {"name": "alice", "song_list": [], "connected": True}
+                ],
             }
             assert _receive(ws1) == {
                 "type": "player_rejoined",
@@ -207,3 +217,28 @@ def test_non_string_message_type_is_unknown(
         _receive(ws)
         ws.send_json({"type": message_type})
         assert _receive(ws) == {"type": "error", "message": "Unknown message type."}
+
+
+def test_your_turn_carries_target_and_every_other_players_progress(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """your_turn tells each Player the target and how far the others are."""
+    session_name = "your-turn-progress"
+    create_and_join(session_name, "alice", "bob")
+
+    with (
+        client.websocket_connect(f"/ws/{session_name}/alice") as ws1,
+        client.websocket_connect(f"/ws/{session_name}/bob") as ws2,
+    ):
+        _receive(ws1)
+        _receive(ws2)
+        client.post("/start", json={"game_id": session_name})
+
+        alice_turn = _receive(ws1)
+        assert alice_turn["target_song_count"] == 2
+        assert alice_turn["other_players"] == [
+            {"name": "bob", "song_list": [], "connected": True}
+        ]
+        assert _receive(ws2)["other_players"] == [
+            {"name": "alice", "song_list": [], "connected": True}
+        ]

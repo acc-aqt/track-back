@@ -56,6 +56,8 @@ def test_last_owed_guesser_disconnecting_starts_next_round(
             "message": "New round! Make your guess!",
             "next_player": "alice",
             "song_list": [YESTERDAY],
+            "target_song_count": 2,
+            "other_players": [{"name": "bob", "song_list": [], "connected": False}],
         }
 
 

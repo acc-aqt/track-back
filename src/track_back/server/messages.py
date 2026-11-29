@@ -69,7 +69,10 @@ def error_message(message: str) -> dict[str, Any]:
 
 
 def guess_request_message(
-    player: Player, message: str = GUESS_REQUEST_TEXT
+    player: Player,
+    other_players: list[Player],
+    target_song_count: int,
+    message: str = GUESS_REQUEST_TEXT,
 ) -> dict[str, Any]:
     """Build the message asking a player to place the current song."""
     return {
@@ -77,6 +80,8 @@ def guess_request_message(
         "message": message,
         "next_player": player.name,
         "song_list": _timeline(player.timeline),
+        "target_song_count": target_song_count,
+        "other_players": [_player_entry(other) for other in other_players],
     }
 
 
@@ -158,4 +163,8 @@ def _timeline(songs: list[Song]) -> list[dict[str, str | int]]:
 
 
 def _player_entry(player: Player) -> dict[str, Any]:
-    return {"name": player.name, "song_list": _timeline(player.timeline)}
+    return {
+        "name": player.name,
+        "song_list": _timeline(player.timeline),
+        "connected": player.is_connected,
+    }
