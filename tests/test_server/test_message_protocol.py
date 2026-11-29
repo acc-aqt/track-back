@@ -180,6 +180,7 @@ def test_disconnect_and_rejoin_are_broadcast(
         assert _receive(ws1) == {
             "type": "user_disconnected",
             "message": "bob disconnected. bob can try to re-join the game.",
+            "user_name": "bob",
         }
 
         _join(client, session_name, "bob")

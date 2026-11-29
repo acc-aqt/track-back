@@ -123,6 +123,7 @@ def player_disconnected_message(username: str) -> dict[str, Any]:
     return {
         "type": MessageType.PLAYER_DISCONNECTED,
         "message": f"{username} disconnected. {username} can try to re-join the game.",
+        "user_name": username,
     }
 
 
