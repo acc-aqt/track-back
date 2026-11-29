@@ -157,3 +157,18 @@ def test_own_notifications_have_no_animal(page: Page, base_url: str) -> None:
         re.compile(r"^🚨 Error")
     )
 
+
+def test_the_start_button_shows_the_animals_of_the_players_in_the_lobby(
+    page: Page, base_url: str
+) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+    start = page.get_by_role("button", name="Start!")
+    expect(start).to_have_text(re.compile(r"Start!\s*🐸\s*$"))
+
+    send(socket, player_joined("bob", ["alice", "bob"]))
+    send(socket, player_joined("dave", ["alice", "bob", "dave"]))
+    expect(start).to_have_text(re.compile(r"Start!\s*🐸🐼🦄\s*$"))
+
+    send(socket, user_disconnected("bob", ["alice", "dave"]))
+    expect(start).to_have_text(re.compile(r"Start!\s*🐸🦄\s*$"))
+

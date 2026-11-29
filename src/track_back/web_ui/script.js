@@ -90,6 +90,9 @@ const log = (msg, player) => {
   logBox.scrollTop = logBox.scrollHeight
 }
 
+const showLobbyPlayers = names =>
+  document.getElementById('lobbyPlayers').replaceChildren(...names.map(playerChip))
+
 const readUsername = () => {
   const name = document.getElementById('username').value.trim()
   if (!name) {
@@ -115,6 +118,7 @@ const serverMessageHandlers = {
   guess_result: data => roundFlow.guessResult(data),
   welcome: data => log(`👋🏻 ${data.message}`),
   player_joined: data => {
+    showLobbyPlayers(data.player_names)
     log(`👋🏻 ${data.message}`, data.user_name)
   },
   player_rejoined: data => {
@@ -133,6 +137,7 @@ const serverMessageHandlers = {
   game_over: data =>
     roundFlow.gameOver({ winner: data.winner, winnerIsYou: data.winner === username }),
   user_disconnected: data => {
+    showLobbyPlayers(data.player_names)
     progress.setConnected(data.user_name, false)
     log(`💤 ${data.message}`, data.user_name)
   }
@@ -207,6 +212,7 @@ async function joinGame () {
   log(`✅ Joined game: ${sessionName}`)
   store(USERNAME_KEY, username)
   progress.setOwnName(username)
+  showLobbyPlayers([username])
   connectWebSocket()
   screen.loadLobbyQr(server.joinQrUrl(sessionName))
   return true

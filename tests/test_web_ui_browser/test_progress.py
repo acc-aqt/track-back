@@ -198,6 +198,7 @@ def test_a_disconnected_player_sleeps_until_they_rejoin(
             "type": "user_disconnected",
             "user_name": "bob",
             "message": "bob disconnected. bob can try to re-join the game.",
+            "player_names": ["alice", "bob"],
         },
     )
     expect(race_row(page, "bob")).to_contain_text("💤")
