@@ -50,3 +50,11 @@ def test_each_timeline_row_shows_its_release_year_in_a_badge(
     expect(rows.first).not_to_contain_text("(1975)")
     expect(rows.first).to_contain_text("Old Song")
     expect(rows.first).to_contain_text("by Old Artist")
+
+
+def test_the_new_song_shows_a_question_mark_badge(page: Page, base_url: str) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(socket, your_turn([OLD_SONG]))
+
+    expect(page.locator("#new-song .year-badge")).to_have_text("?")

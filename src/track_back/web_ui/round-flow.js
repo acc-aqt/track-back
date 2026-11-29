@@ -205,6 +205,7 @@ export function createRoundFlow ({ log, sendGuess }) {
       DUMMY_COVERS[Math.floor(Math.random() * DUMMY_COVERS.length)]
     document.getElementById('newSongContainer').innerHTML = `
     <div class="song-entry highlight" id="new-song">
+      <span class="year-badge">?</span>
       <img src="${randomCover}" alt="cover" class="song-cover" />
       <div class="song-details">
         <strong>Drag the song to the right place in the timeline.</strong>
