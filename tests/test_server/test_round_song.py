@@ -1,6 +1,7 @@
 """The Round's Song is read as the Round starts; every Guess is judged against it."""
 
 import threading
+import time
 from contextlib import ExitStack
 from dataclasses import replace
 from typing import Any
@@ -14,6 +15,9 @@ from track_back.music_service.abstract_adapter import AbstractMusicServiceAdapte
 from track_back.music_service.error import MusicServiceError
 from track_back.music_service.selection import MUSIC_SERVICES, MusicServiceType
 from track_back.server.server import Server
+
+# Long enough for both Guesses to reach the server and wait for the Song.
+GUESS_ARRIVAL_SECONDS = 0.1
 
 SONGS = [
     Song(title="Yesterday", artist="The Beatles", release_year=1965),
@@ -279,12 +283,18 @@ def test_a_guess_waiting_for_the_song_is_rejected_if_another_guess_wins_first() 
         alice.send_json({"type": "guess", "index": 0})
         bob.send_json({"type": "guess", "index": 0})
         assert music_service.wait_for_reads(1)
+        time.sleep(GUESS_ARRIVAL_SECONDS)
         music_service.gate.set()
 
-        assert _receive(alice)["game_over"] is True
-        bob_messages = [_receive(bob) for _ in range(3)]
-        assert {"type": "error", "message": "Game not running."} in bob_messages
-        assert "guess_result" not in [message["type"] for message in bob_messages]
+        # Either Guess may be judged first; the other must then be rejected.
+        winner_first, loser_first = _receive(alice), _receive(bob)
+        loser = bob
+        if winner_first["type"] != "guess_result":
+            winner_first, loser_first, loser = loser_first, winner_first, alice
+        loser_messages = [loser_first, _receive(loser), _receive(loser)]
+        assert winner_first["game_over"] is True
+        assert {"type": "error", "message": "Game not running."} in loser_messages
+        assert "guess_result" not in [message["type"] for message in loser_messages]
 
 
 def test_every_guess_in_a_round_is_judged_against_the_same_song(
