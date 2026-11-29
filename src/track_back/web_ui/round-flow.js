@@ -29,6 +29,10 @@ const buildSongEntry = (song, extraClass = '') => {
   const entry = document.createElement('div')
   entry.className = extraClass ? `song-entry ${extraClass}` : 'song-entry'
 
+  const badge = document.createElement('span')
+  badge.className = 'year-badge'
+  badge.textContent = song.release_year
+
   const cover = document.createElement('img')
   cover.className = 'song-cover'
   cover.alt = 'cover'
@@ -44,12 +48,11 @@ const buildSongEntry = (song, extraClass = '') => {
   title.textContent = song.title
   details.append(
     title,
-    ` (${song.release_year})`,
     document.createElement('br'),
     `by ${song.artist}`
   )
 
-  entry.append(cover, details)
+  entry.append(badge, cover, details)
   return entry
 }
 

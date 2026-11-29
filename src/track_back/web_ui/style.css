@@ -309,6 +309,18 @@ body {
   user-select: none;
 } */
 
+.year-badge {
+  flex: 0 0 3.5rem;
+  align-self: center;
+  padding: 0.25rem 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--section-main);
+  color: var(--text-dark);
+  font-weight: bold;
+  text-align: center;
+}
+
 .song-cover {
   width: 80px;
   aspect-ratio: 1;
