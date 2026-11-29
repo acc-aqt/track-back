@@ -56,7 +56,7 @@ def answer_start_with_a_conflict(route: Route) -> None:
 def test_a_failed_start_keeps_the_host_in_the_lobby(page: Page, base_url: str) -> None:
     page.route("**/start", answer_start_with_a_conflict)
     host_a_game_to_one_song(page, base_url)
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Connected to game session.")
 
     page.get_by_role("button", name="Start!").click()
 

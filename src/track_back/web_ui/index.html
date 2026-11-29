@@ -148,8 +148,14 @@
         <ol id="race" class="race" aria-label="Race"></ol>
       </details>
     </div>
-    <div id="logHeader" class="log-header">📬 Notifications</div>
-    <div id="log" class="log-empty">No notifications yet</div>
+    <details id="log" class="log">
+      <summary>
+        <span class="log-title">📬 Notifications</span>
+        <span id="logUnread" class="log-unread" hidden></span>
+        <span id="logNewest" class="log-newest">No notifications yet</span>
+      </summary>
+      <div id="logLines" class="log-lines"></div>
+    </details>
     <script src="script.js" type="module"></script>
   </body>
 </html>

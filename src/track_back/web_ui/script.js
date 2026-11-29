@@ -74,20 +74,71 @@ function askUsernameThenJoin (session) {
   document.getElementById('username').focus()
 }
 
+// Closed Notifications show the newest line in their summary; opened, they
+// show every line and count nothing as unread.
+let unread = 0
+
+const logBox = () => document.getElementById('log')
+const logLines = () => document.getElementById('logLines')
+const logNewest = () => document.getElementById('logNewest')
+
+function showUnread () {
+  const badge = document.getElementById('logUnread')
+  badge.hidden = unread === 0
+  badge.textContent = unread ? `${unread} unread` : ''
+}
+
+function scrollLogToEnd () {
+  logLines().scrollTop = logLines().scrollHeight
+}
+
+// The toggle event comes after the click, so a line may arrive in between.
+function placeNewestLine () {
+  if (logBox().open) {
+    const newest = logNewest().firstElementChild
+    if (newest) {
+      logLines().append(newest)
+    }
+  } else if (!logNewest().firstElementChild) {
+    const newest = logLines().lastElementChild
+    if (newest) {
+      logNewest().replaceChildren(newest)
+    }
+  }
+}
+
+function addLogLine (line) {
+  placeNewestLine()
+  if (logBox().open) {
+    logLines().append(line)
+    scrollLogToEnd()
+    return
+  }
+  logLines().append(...logNewest().children)
+  logNewest().replaceChildren(line)
+  unread += 1
+  showUnread()
+}
+
+function toggleLog () {
+  placeNewestLine()
+  if (logBox().open) {
+    unread = 0
+    showUnread()
+    scrollLogToEnd()
+  }
+}
+
+logBox().addEventListener('toggle', toggleLog)
+
 // A line about another Player starts with that Player's chip.
 const log = (msg, player) => {
-  const logBox = document.getElementById('log')
-  if (logBox.classList.contains('log-empty')) {
-    logBox.classList.remove('log-empty')
-    logBox.replaceChildren()
-  }
   const line = document.createElement('div')
   if (player) {
     line.append(playerChip(player), ' ')
   }
   line.append(msg)
-  logBox.append(line)
-  logBox.scrollTop = logBox.scrollHeight
+  addLogLine(line)
 }
 
 const showLobbyPlayers = names =>

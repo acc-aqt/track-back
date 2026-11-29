@@ -268,6 +268,7 @@ body.in-game {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   height: 100vh;
   height: 100dvh;
   margin: 0 auto;
@@ -591,13 +592,6 @@ body.in-game #songTimeline {
   }
 }
 
-.log-header {
-  text-align: center;
-  font-family: monospace;
-  font-size: 0.9rem;
-  margin-bottom: 0.5rem;
-}
-
 .song-details {
   flex: 1;
   text-align: left;
@@ -609,25 +603,67 @@ body.in-game #songTimeline {
 }
 
 #log {
-  white-space: pre-wrap;
-  background: var(--section-main);
-  scrollbar-color: #8AABDB #B88ADB; /* thumb color | track color */
-  padding: 1rem;
+  margin-top: 0.5rem;
   border-radius: 6px;
-  height: 200px;
-  overflow-y: auto;
+  background: var(--section-main);
   font-family: monospace;
   font-size: 0.9rem;
-  margin-top: 8px;
   text-align: left;
 }
 
-#log.log-empty {
-  height: auto;
-  text-align: center;
-  color: var(--text-dark);
+#log summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  cursor: pointer;
 }
 
+#log summary::before {
+  content: "▸";
+}
+
+#log[open] summary::before {
+  content: "▾";
+}
+
+.log-title {
+  white-space: nowrap;
+}
+
+.log-unread {
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  background: var(--text-dark);
+  color: var(--white);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.log-unread[hidden] {
+  display: none;
+}
+
+.log-newest {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.log-newest > div {
+  display: inline;
+}
+
+.log-lines {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 0 0.75rem 0.75rem;
+  white-space: pre-wrap;
+  scrollbar-color: #8AABDB #B88ADB; /* thumb color | track color */
+}
 
 #wrongGuessContainer {
   margin-top: 1rem;
