@@ -172,3 +172,22 @@ def test_the_start_button_shows_the_animals_of_the_players_in_the_lobby(
     send(socket, user_disconnected("bob", ["alice", "dave"]))
     expect(start).to_have_text(re.compile(r"Start!\s*🐸🦄\s*$"))
 
+
+def test_no_rock_star_emoji_stands_for_a_player(page: Page, base_url: str) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+    send(socket, your_turn(others=["bob"]))
+    send(
+        socket,
+        {
+            "type": "other_player_guess",
+            "player": "bob",
+            "result": "correct",
+            "message": "bob made a guess. Guess was correct.",
+            "song_count": 2,
+        },
+    )
+    send(socket, {"type": "game_over", "winner": "alice", "message": "alice has won!"})
+    expect(page.get_by_text("You win!")).to_be_visible()
+
+    assert "‍🎤" not in page.content()
+    expect(page.get_by_text("📬 Notifications", exact=True)).to_be_visible()

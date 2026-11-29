@@ -2,6 +2,7 @@
 // place, the result of a Guess, the Timeline after a Rejoin and the Winner.
 // After a wrong Guess it pauses, and a guess request arriving meanwhile waits.
 
+import { playerChip } from './player-identity.js'
 import * as progress from './progress.js'
 import * as screen from './screen.js'
 import { resolveServerUrl } from './server-client.js'
@@ -265,7 +266,7 @@ export function createRoundFlow ({ log, sendGuess }) {
     screen.showScreen('gameOver')
     document.getElementById('winnerHeader').replaceChildren(
       ...(winnerIsYou
-        ? ['🎉 You win! 🎉', document.createElement('br'), '👩🏻‍🎤 🏆']
+        ? ['🎉 You win! 🎉', document.createElement('br'), playerChip(winner), ' 🏆']
         : ['Game over.', document.createElement('br'), `${winner} won the game.`])
     )
   }
