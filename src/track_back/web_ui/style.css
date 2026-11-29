@@ -462,6 +462,17 @@ body {
   text-align: center;
 }
 
+.player-chip {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--player-color);
+  line-height: 1.6em;
+  text-align: center;
+  vertical-align: middle;
+}
+
 .race-goal {
   font-size: 1rem;
   line-height: 1;

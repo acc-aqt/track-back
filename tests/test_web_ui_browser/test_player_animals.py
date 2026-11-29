@@ -1,0 +1,159 @@
+"""Each Player shows up as the same animal and colour everywhere on the page.
+
+The expected animals and colours are the ones these Usernames have had on the
+race track since it was added: alice 🐸, bob 🐼 (orange), carol 🐼 (yellow), dave 🦄.
+"""
+
+import json
+import re
+from typing import Any
+
+from playwright.sync_api import Locator, Page, WebSocketRoute, expect
+
+SONG = {"title": "Song", "artist": "Artist", "release_year": 1999}
+BOB_ORANGE = "rgb(255, 159, 28)"
+CAROL_YELLOW = "rgb(255, 210, 63)"
+
+
+def host_a_game_with_a_fake_socket(page: Page, base_url: str) -> WebSocketRoute:
+    sockets: list[WebSocketRoute] = []
+
+    def record(ws: WebSocketRoute) -> None:
+        sockets.append(ws)
+
+    page.route_web_socket(re.compile(r"/ws/"), record)
+    page.goto(base_url)
+    page.get_by_label("Username").fill("alice")
+    page.get_by_role("button", name="Host a Game").click()
+    expect(page.get_by_text("Connected to game session.")).to_be_visible()
+    return sockets[0]
+
+
+def send(socket: WebSocketRoute, message: dict[str, Any]) -> None:
+    socket.send(json.dumps(message))
+
+
+def notification(page: Page, text: str) -> Locator:
+    return page.locator("#log").get_by_text(text)
+
+
+def player_joined(name: str, player_names: list[str]) -> dict[str, Any]:
+    return {
+        "type": "player_joined",
+        "message": f"{name} joined the game! There are now "
+        f"{len(player_names)} players: {', '.join(player_names)}.",
+        "user_name": name,
+        "player_names": player_names,
+    }
+
+
+def user_disconnected(name: str, player_names: list[str]) -> dict[str, Any]:
+    return {
+        "type": "user_disconnected",
+        "message": f"{name} disconnected. {name} can try to re-join the game.",
+        "user_name": name,
+        "player_names": player_names,
+    }
+
+
+def your_turn(others: list[str]) -> dict[str, Any]:
+    return {
+        "type": "your_turn",
+        "message": "Place the new Song in your Timeline!",
+        "next_player": "alice",
+        "song_list": [SONG],
+        "target_song_count": 4,
+        "other_players": [
+            {"name": name, "song_list": [SONG], "connected": True} for name in others
+        ],
+    }
+
+
+def test_notifications_about_a_player_start_with_their_animal(
+    page: Page, base_url: str
+) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(socket, player_joined("bob", ["alice", "bob"]))
+    send(socket, player_joined("dave", ["alice", "bob", "dave"]))
+    send(socket, your_turn(others=["bob", "dave"]))
+    send(
+        socket,
+        {
+            "type": "other_player_guess",
+            "player": "bob",
+            "result": "correct",
+            "message": "bob made a guess. Guess was correct.",
+            "song_count": 2,
+        },
+    )
+    send(socket, user_disconnected("dave", ["alice", "bob", "dave"]))
+    send(
+        socket,
+        {
+            "type": "player_rejoined",
+            "user_name": "dave",
+            "song_list": [SONG],
+            "message": "dave re-joined the game! There are now 3 players: "
+            "alice, bob, dave.",
+            "target_song_count": 4,
+            "other_players": [],
+        },
+    )
+    send(socket, {"type": "game_over", "winner": "bob", "message": "bob has won!"})
+
+    expect(notification(page, "bob joined the game!")).to_have_text(
+        re.compile(r"^🐼 👋🏻 bob joined the game!")
+    )
+    expect(notification(page, "bob made a guess.")).to_have_text(
+        re.compile(r"^🐼 bob made a guess\.")
+    )
+    expect(notification(page, "dave disconnected.")).to_have_text(
+        re.compile(r"^🦄 💤 dave disconnected\.")
+    )
+    expect(notification(page, "dave re-joined the game!")).to_have_text(
+        re.compile(r"^🦄 👋🏻 dave re-joined the game!")
+    )
+    expect(notification(page, "Winner: bob")).to_have_text(re.compile(r"^🐼 🏁"))
+
+
+def test_a_player_has_the_same_animal_and_colour_on_the_race_track_and_in_notifications(
+    page: Page, base_url: str
+) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+    send(socket, your_turn(others=["bob", "carol"]))
+
+    for name in ["bob", "carol"]:
+        send(
+            socket,
+            {
+                "type": "other_player_guess",
+                "player": name,
+                "result": "wrong",
+                "message": f"{name} made a guess. Guess was wrong.",
+                "song_count": 1,
+            },
+        )
+
+    race = page.get_by_role("list", name="Race")
+    for name, colour in [("bob", BOB_ORANGE), ("carol", CAROL_YELLOW)]:
+        runner = race.get_by_role("listitem").filter(has_text=name).get_by_text("🐼")
+        chip = notification(page, f"{name} made a guess.").get_by_text("🐼")
+        expect(runner).to_have_css("background-color", colour)
+        expect(chip).to_have_css("background-color", colour)
+        expect(chip).to_have_attribute("aria-hidden", "true")
+
+
+def test_own_notifications_have_no_animal(page: Page, base_url: str) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(socket, {"type": "welcome", "message": "Welcome alice, you're connected."})
+    send(socket, {"type": "error", "message": "Game not running."})
+
+    expect(notification(page, "Welcome alice")).to_have_text(
+        re.compile(r"^👋🏻 Welcome alice")
+    )
+    expect(notification(page, "Game not running.")).to_have_text(
+        re.compile(r"^🚨 Error")
+    )
+

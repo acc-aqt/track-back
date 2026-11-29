@@ -1,5 +1,6 @@
 import * as hostOptions from './host-options.js'
 import { isValidUsername, usernameMaxLength } from './names.js'
+import { playerChip } from './player-identity.js'
 import * as progress from './progress.js'
 import { createRoundFlow } from './round-flow.js'
 import * as screen from './screen.js'
@@ -73,13 +74,19 @@ function askUsernameThenJoin (session) {
   document.getElementById('username').focus()
 }
 
-const log = msg => {
+// A line about another Player starts with that Player's chip.
+const log = (msg, player) => {
   const logBox = document.getElementById('log')
   if (logBox.classList.contains('log-empty')) {
     logBox.classList.remove('log-empty')
-    logBox.textContent = ''
+    logBox.replaceChildren()
   }
-  logBox.textContent += msg + '\n'
+  const line = document.createElement('div')
+  if (player) {
+    line.append(playerChip(player), ' ')
+  }
+  line.append(msg)
+  logBox.append(line)
   logBox.scrollTop = logBox.scrollHeight
 }
 
@@ -107,25 +114,27 @@ const serverMessageHandlers = {
   your_turn: data => roundFlow.guessRequest(data),
   guess_result: data => roundFlow.guessResult(data),
   welcome: data => log(`👋🏻 ${data.message}`),
-  player_joined: data => log(`👋🏻 ${data.message}`),
+  player_joined: data => {
+    log(`👋🏻 ${data.message}`, data.user_name)
+  },
   player_rejoined: data => {
     if (data.user_name === username) {
       roundFlow.rejoin(data)
     } else {
       progress.setConnected(data.user_name, true)
-      log(`👋🏻 ${data.message}`)
+      log(`👋🏻 ${data.message}`, data.user_name)
     }
   },
   error: data => log(`🚨 Error: ${data.message}`),
   other_player_guess: data => {
     progress.setCount(data.player, data.song_count)
-    log(`🧑🏽‍🎤 ${data.message}`)
+    log(data.message, data.player)
   },
   game_over: data =>
     roundFlow.gameOver({ winner: data.winner, winnerIsYou: data.winner === username }),
   user_disconnected: data => {
     progress.setConnected(data.user_name, false)
-    log(`❌ ${data.message}`)
+    log(`💤 ${data.message}`, data.user_name)
   }
 }
 
