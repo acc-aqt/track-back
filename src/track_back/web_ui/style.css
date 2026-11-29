@@ -493,6 +493,14 @@ body.in-game #songTimeline {
   50% { transform: scale(1.05); }
 }
 
+/* Phones, also in landscape, give the whole row to the bar. */
+@media (max-width: 600px), (max-height: 500px) {
+  .progress-count,
+  .progress-milestone {
+    display: none;
+  }
+}
+
 .race {
   --race-row-height: 24px;
   --race-gap: 4px;

@@ -261,8 +261,30 @@ def test_the_own_progress_line_sits_above_the_new_song_and_names_the_player(
 
     progress_line = page.get_by_role("region", name="Progress")
     expect(progress_line).to_contain_text("alice")
-    expect(progress_line).to_contain_text("Almost there!")
     assert top_of(page.get_by_role("progressbar")) < top_of(page.locator("#new-song"))
+
+
+def test_the_progress_bar_on_a_phone_leaves_out_the_count_and_milestone_texts(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    expect(page.get_by_text("Almost there!")).to_be_hidden()
+    expect(page.get_by_text("15 / 20")).to_be_hidden()
+    expect(page.get_by_role("progressbar")).to_have_attribute(
+        "aria-valuetext", "15 of 20 Songs"
+    )
+
+
+def test_a_landscape_phone_also_leaves_out_the_progress_texts(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    page.set_viewport_size({"width": 844, "height": 390})
+
+    expect(page.get_by_text("Almost there!")).to_be_hidden()
+    expect(page.get_by_text("15 / 20")).to_be_hidden()
 
 
 def test_the_race_sits_below_the_timeline_and_is_open_by_default(
