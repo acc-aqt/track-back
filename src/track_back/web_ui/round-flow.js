@@ -2,6 +2,7 @@
 // place, the result of a Guess, the Timeline after a Rejoin and the Winner.
 // After a wrong Guess it pauses, and a guess request arriving meanwhile waits.
 
+import { playerChip } from './player-identity.js'
 import * as progress from './progress.js'
 import * as screen from './screen.js'
 import { resolveServerUrl } from './server-client.js'
@@ -24,6 +25,13 @@ const coverSrc = song => {
   return url ? resolveServerUrl(url) : FALLBACK_COVER
 }
 
+const yearBadge = year => {
+  const badge = document.createElement('span')
+  badge.className = 'year-badge'
+  badge.textContent = year
+  return badge
+}
+
 const buildSongEntry = (song, extraClass = '') => {
   const entry = document.createElement('div')
   entry.className = extraClass ? `song-entry ${extraClass}` : 'song-entry'
@@ -43,12 +51,31 @@ const buildSongEntry = (song, extraClass = '') => {
   title.textContent = song.title
   details.append(
     title,
-    ` (${song.release_year})`,
     document.createElement('br'),
     `by ${song.artist}`
   )
 
-  entry.append(cover, details)
+  entry.append(yearBadge(song.release_year), cover, details)
+  return entry
+}
+
+const buildNewSongEntry = () => {
+  const entry = document.createElement('div')
+  entry.className = 'song-entry highlight'
+  entry.id = 'new-song'
+
+  const cover = document.createElement('img')
+  cover.className = 'song-cover'
+  cover.alt = 'cover'
+  cover.src = DUMMY_COVERS[Math.floor(Math.random() * DUMMY_COVERS.length)]
+
+  const details = document.createElement('div')
+  details.className = 'song-details'
+  const hint = document.createElement('strong')
+  hint.textContent = 'Drag the song to the right place in the timeline.'
+  details.append(hint)
+
+  entry.append(yearBadge('?'), cover, details)
   return entry
 }
 
@@ -96,10 +123,12 @@ function showTimeline (list) {
 }
 
 // Created once; enabled for each Round until its Guess is sent. A Guess that
-// could not be sent puts the new Song back so the Player can guess again.
+// could not be sent, or that the server answered with an error, puts the new
+// Song back so the Player can guess again.
 function createDragDrop (sendGuess, log) {
   const timeline = document.getElementById('songTimeline')
   const newSongContainer = document.getElementById('newSongContainer')
+  let sentSong = null
 
   const sortables = [
     new Sortable(timeline, {
@@ -116,12 +145,13 @@ function createDragDrop (sendGuess, log) {
       onAdd: evt => {
         if (evt.item.id === 'new-song') {
           setEnabled(false)
+          // A sent Guess leaves the dropped Song in place until its result
+          // redraws the Timeline.
           if (sendGuess(evt.newIndex)) {
-            evt.item.remove()
+            sentSong = evt.item
           } else {
-            newSongContainer.appendChild(evt.item)
+            putBack(evt.item)
             log('❌ Not connected to the server. Place the Song again once reconnected.')
-            setEnabled(true)
           }
         }
       },
@@ -145,7 +175,20 @@ function createDragDrop (sendGuess, log) {
     }
   }
 
-  return { setEnabled }
+  function putBack (song) {
+    newSongContainer.appendChild(song)
+    setEnabled(true)
+  }
+
+  // Once a Guess result or a new Round redraws the Timeline, the sent Song is gone.
+  function retrySentGuess () {
+    if (sentSong && timeline.contains(sentSong)) {
+      putBack(sentSong)
+    }
+    sentSong = null
+  }
+
+  return { setEnabled, retrySentGuess }
 }
 
 function showWrongGuess (data) {
@@ -153,9 +196,6 @@ function showWrongGuess (data) {
   const guessedIndex = Number(data.last_index ?? 0)
 
   const wrongSongEl = buildSongEntry(data.last_song || {}, 'wrong-guess')
-  const wrongLabel = document.createElement('span')
-  wrongLabel.className = 'wrong-label'
-  wrongSongEl.prepend(wrongLabel)
 
   const children = timeline.children
   if (guessedIndex >= 0 && guessedIndex < children.length) {
@@ -197,16 +237,7 @@ export function createRoundFlow ({ log, sendGuess }) {
   function showNewSong (data) {
     showTimeline(data.song_list || [])
 
-    const randomCover =
-      DUMMY_COVERS[Math.floor(Math.random() * DUMMY_COVERS.length)]
-    document.getElementById('newSongContainer').innerHTML = `
-    <div class="song-entry highlight" id="new-song">
-      <img src="${randomCover}" alt="cover" class="song-cover" />
-      <div class="song-details">
-        <strong>Drag the song to the right place in the timeline.</strong>
-      </div>
-    </div>
-  `
+    document.getElementById('newSongContainer').replaceChildren(buildNewSongEntry())
     screen.showScreen('playing', { newSong: true })
     dragDrop.setEnabled(true)
   }
@@ -246,6 +277,13 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
   }
 
+  // The server answered the sent Guess, if any, with an error instead of a result.
+  function guessFailed () {
+    if (!over) {
+      dragDrop.retrySentGuess()
+    }
+  }
+
   function rejoin (data) {
     showTimeline(data.song_list || [])
     showProgress(data)
@@ -257,7 +295,7 @@ export function createRoundFlow ({ log, sendGuess }) {
     clearTimeout(pauseTimer)
     queuedGuessRequest = null
     dragDrop.setEnabled(false)
-    log(`🏁 Game Over! Winner: ${winner}`)
+    log(`🏁 Game Over! Winner: ${winner}`, winnerIsYou ? undefined : winner)
     progress.setWinner(winner)
     if (winnerIsYou) {
       celebrate()
@@ -265,10 +303,10 @@ export function createRoundFlow ({ log, sendGuess }) {
     screen.showScreen('gameOver')
     document.getElementById('winnerHeader').replaceChildren(
       ...(winnerIsYou
-        ? ['🎉 You win! 🎉', document.createElement('br'), '👩🏻‍🎤 🏆']
+        ? ['🎉 You win! 🎉', document.createElement('br'), playerChip(winner), ' 🏆']
         : ['Game over.', document.createElement('br'), `${winner} won the game.`])
     )
   }
 
-  return { guessRequest, guessResult, rejoin, gameOver }
+  return { guessRequest, guessResult, guessFailed, rejoin, gameOver }
 }

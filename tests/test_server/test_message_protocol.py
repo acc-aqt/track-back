@@ -50,6 +50,26 @@ def test_join_is_broadcast_to_connected_players(
             "type": "player_joined",
             "message": "bob joined the game! There are now 2 players: alice, bob.",
             "user_name": "bob",
+            "player_names": ["alice", "bob"],
+        }
+
+
+def test_a_player_who_leaves_the_lobby_is_missing_from_the_player_names(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """A Lobby disconnect lists the remaining Players in join order."""
+    session_name = "lobby-leave"
+    create_and_join(session_name, "alice", "bob", "carol")
+
+    with client.websocket_connect(f"/ws/{session_name}/alice") as alice:
+        _receive(alice)
+        with client.websocket_connect(f"/ws/{session_name}/bob") as bob:
+            _receive(bob)
+        assert _receive(alice) == {
+            "type": "user_disconnected",
+            "message": "bob disconnected. bob can try to re-join the game.",
+            "user_name": "bob",
+            "player_names": ["alice", "carol"],
         }
 
 
@@ -181,6 +201,7 @@ def test_disconnect_and_rejoin_are_broadcast(
             "type": "user_disconnected",
             "message": "bob disconnected. bob can try to re-join the game.",
             "user_name": "bob",
+            "player_names": ["alice", "bob"],
         }
 
         _join(client, session_name, "bob")

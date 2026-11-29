@@ -116,12 +116,15 @@ def other_player_guess_message(result: GuessResult) -> dict[str, Any]:
     }
 
 
-def player_disconnected_message(username: str) -> dict[str, Any]:
+def player_disconnected_message(
+    username: str, player_names: list[str]
+) -> dict[str, Any]:
     """Build the message announcing that a player's connection dropped."""
     return {
         "type": MessageType.PLAYER_DISCONNECTED,
         "message": f"{username} disconnected. {username} can try to re-join the game.",
         "user_name": username,
+        "player_names": player_names,
     }
 
 
@@ -140,6 +143,7 @@ def player_joined_message(user_name: str, player_names: list[str]) -> dict[str, 
         "type": MessageType.PLAYER_JOINED,
         "message": f"{user_name} joined the game! {_players_summary(player_names)}",
         "user_name": user_name,
+        "player_names": player_names,
     }
 
 

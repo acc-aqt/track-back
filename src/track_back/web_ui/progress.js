@@ -1,11 +1,7 @@
 // Shows how close each Player is to the Target Song Count: the own rainbow bar
 // and the race track with one row per Player.
 
-const RUNNERS = ['🦊', '🐸', '🐼', '🦄', '🐙', '🐝', '🐧', '🦖', '🐯', '🐨', '🦉', '🐢']
-const COLORS = [
-  '#FF5D8F', '#FF9F1C', '#FFD23F', '#3BCEAC', '#0EAD69',
-  '#4CC9F0', '#4361EE', '#9B5DE5', '#F15BB5', '#00BBF9'
-]
+import { animalOf, colorOf } from './player-identity.js'
 
 const state = {
   target: null,
@@ -13,13 +9,6 @@ const state = {
   players: new Map(),
   winner: null
 }
-
-// The same Username gets the same runner and color on every client.
-const hashName = name =>
-  [...name].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 7)
-
-const runnerOf = name => RUNNERS[hashName(name) % RUNNERS.length]
-const colorOf = name => COLORS[Math.floor(hashName(name) / RUNNERS.length) % COLORS.length]
 
 const countOf = name => state.players.get(name)?.count ?? 0
 
@@ -93,7 +82,7 @@ function buildRaceRow (player) {
 
   setProgress(row, player.count)
 
-  const runner = decoration('race-runner', runnerOf(player.name))
+  const runner = decoration('race-runner', animalOf(player.name))
   const lane = element('span', 'race-lane')
   lane.append(runner)
 

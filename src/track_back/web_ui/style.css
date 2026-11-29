@@ -273,12 +273,35 @@ body {
 }
 
 #songTimeline.drop-box {
+  position: relative;
   border: 1px dashed var(--border);
-  padding: 1rem;
+  padding: 1.75rem 1rem;
   min-height: 100px;
   border-radius: 8px;
   background-color: var(--section-main);
   transition: background 0.3s;
+}
+
+#songTimeline.drop-box::before,
+#songTimeline.drop-box::after {
+  position: absolute;
+  left: 0;
+  right: 0;
+  color: var(--text-dark);
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-align: center;
+  pointer-events: none;
+}
+
+#songTimeline.drop-box::before {
+  content: "⬆ Oldest";
+  top: 0.4rem;
+}
+
+#songTimeline.drop-box::after {
+  content: "⬇ Newest";
+  bottom: 0.4rem;
 }
 
 #songTimeline.drop-box.drag-active {
@@ -309,8 +332,22 @@ body {
   user-select: none;
 } */
 
+.year-badge {
+  flex: 0 0 3.5rem;
+  align-self: center;
+  padding: 0.25rem 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background-color: var(--section-main);
+  color: var(--text-dark);
+  font-weight: bold;
+  text-align: center;
+}
+
 .song-cover {
   width: 80px;
+  aspect-ratio: 1;
+  object-fit: cover;
   border-radius: 6px;
 }
 
@@ -458,6 +495,17 @@ body {
   font-size: 13px;
   line-height: var(--runner-size);
   text-align: center;
+}
+
+.player-chip {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--player-color) 45%, var(--white));
+  line-height: 1.6em;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .race-goal {

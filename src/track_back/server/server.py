@@ -120,7 +120,7 @@ async def _handle_guess_message(
         return
     session = context.session
     try:
-        outgoing = session.guess(context.username, index)
+        outgoing = await session.guess(context.username, index)
     except MusicServiceError as e:
         await _send(context.websocket, error_message(str(e)))
         return
@@ -334,7 +334,7 @@ class Server:
         session_name = req.game_id
         session = self.game_sessions.get_game_session(session_name)
 
-        await session.connection_manager.deliver(session.start())
+        await session.connection_manager.deliver(await session.start())
 
         return JSONResponse(
             content={"message": f"Game session {session_name} started."}

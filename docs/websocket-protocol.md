@@ -153,6 +153,7 @@ Broadcast to every connected player when someone calls `POST /join` on a game th
 | --- | --- | --- |
 | `user_name` | string | The new player. |
 | `message` | string | `<user_name> joined the game! There are now <n> players: <names>.` |
+| `player_names` | list of string | The names of the Game Session's players in join order, the new player included. |
 
 ### `player_rejoined`
 
@@ -174,6 +175,7 @@ Broadcast to every connected player when a player's socket closes.
 | --- | --- | --- |
 | `message` | string | `<username> disconnected. <username> can try to re-join the game.` |
 | `user_name` | string | The player whose socket closed. |
+| `player_names` | list of string | The names of the Game Session's players in join order. In the lobby, the player who left is no longer listed. In a running game, every player is listed, Disconnected Players included, because they keep their place. |
 
 ### `game_over`
 
@@ -199,7 +201,7 @@ Messages the server sends:
 - `Game not running.`: `guess` before the game started or after it ended.
 - `<username> has already guessed this song.`: a second `guess` in the same round.
 - `Invalid position <index>.`: `index` is outside the timeline.
-- A music-service error text, if the Round's Song couldn't be read on the Round's first `guess`, not even after the server started playback again, or the music service couldn't skip to the next track on the Round's last `guess`. The server reads the Song on the first `guess`, not when the Round starts, so that a skip to the next track has time to take effect. The `guess` isn't counted and can be sent again.
+- A music-service error text, if the Round's Song couldn't be read, not even after the server started playback again on the Round's first `guess`. The server reads the Song in the background as soon as the Round starts, so a `guess` usually gets its result at once; a `guess` sent before then waits for that read. The `guess` isn't counted and can be sent again.
 - `Player '<username>' is not a player in game session <game_id>. Only one of the following players can rejoin: <names>.` / `Player '<username>' is already connected to game session <game_id>. Only one of the following players can rejoin: <names>.`: rejected rejoin. `POST /join` on a running game returns the same text as a 409.
 
 ## Client to server messages
