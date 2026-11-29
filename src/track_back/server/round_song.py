@@ -14,9 +14,14 @@ logger = logging.getLogger(__name__)
 
 STALE_READ_RETRIES = 5
 STALE_READ_RETRY_INTERVAL_SECONDS = 0.3
+# A Game Session mostly runs one Music Service call at a time, so about this
+# many sessions can wait on a slow Music Service before the rest queue up.
+MUSIC_SERVICE_WORKERS = 8
 
 # Music Service calls block, so they run here instead of on the event loop.
-_music_service_calls = ThreadPoolExecutor(thread_name_prefix="music-service")
+_music_service_calls = ThreadPoolExecutor(
+    max_workers=MUSIC_SERVICE_WORKERS, thread_name_prefix="music-service"
+)
 
 
 class RoundSong:
