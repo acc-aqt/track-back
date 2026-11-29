@@ -130,7 +130,10 @@ class GameSession:
             return [to_player(username, error_message(result.reason))]
 
         outgoing = [
-            to_player(username, guess_result_message(result)),
+            to_player(
+                username,
+                guess_result_message(result, self.game_logic.target_song_count),
+            ),
             to_everyone_except(username, other_player_guess_message(result)),
         ]
         if result.winner is not None:

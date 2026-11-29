@@ -242,3 +242,33 @@ def test_your_turn_carries_target_and_every_other_players_progress(
         assert _receive(ws2)["other_players"] == [
             {"name": "alice", "song_list": [], "connected": True}
         ]
+
+
+def test_guess_result_carries_target_and_disconnected_players(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """guess_result names the target and shows a Disconnected Player as such."""
+    session_name = "guess-result-progress"
+    create_and_join(session_name, "alice", "bob", "carol")
+
+    with (
+        client.websocket_connect(f"/ws/{session_name}/alice") as alice,
+        client.websocket_connect(f"/ws/{session_name}/carol") as carol,
+    ):
+        _receive(alice)
+        _receive(carol)
+        with client.websocket_connect(f"/ws/{session_name}/bob") as bob:
+            _receive(bob)
+            client.post("/start", json={"game_id": session_name})
+            _receive(alice)
+            _receive(carol)
+            _receive(bob)
+        assert _receive(alice)["type"] == "user_disconnected"
+
+        alice.send_json({"type": "guess", "index": 0})
+        result = _receive(alice)
+        assert result["target_song_count"] == 2
+        assert result["other_players"] == [
+            {"name": "bob", "song_list": [], "connected": False},
+            {"name": "carol", "song_list": [], "connected": True},
+        ]
