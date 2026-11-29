@@ -15,6 +15,12 @@
   --rest-track: #DCD3F0;
   --race-row: rgba(255, 255, 255, 0.22);
   --race-row-own: rgba(255, 255, 255, 0.6);
+  --rainbow-pink: #FF5D8F;
+  --rainbow-orange: #FF9F1C;
+  --rainbow-yellow: #FFD23F;
+  --rainbow-teal: #3BCEAC;
+  --rainbow-blue: #4CC9F0;
+  --rainbow-purple: #9B5DE5;
 }
 
 body {
@@ -341,7 +347,15 @@ body {
   height: 100%;
   width: calc(var(--progress) * 100%);
   border-radius: inherit;
-  background: linear-gradient(90deg, #FF5D8F, #FF9F1C, #FFD23F, #3BCEAC, #4CC9F0, #9B5DE5);
+  background: linear-gradient(
+    90deg,
+    var(--rainbow-pink),
+    var(--rainbow-orange),
+    var(--rainbow-yellow),
+    var(--rainbow-teal),
+    var(--rainbow-blue),
+    var(--rainbow-purple)
+  );
 }
 
 .progress-rocket {
