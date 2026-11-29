@@ -502,7 +502,7 @@ body {
   width: 1.6em;
   height: 1.6em;
   border-radius: 50%;
-  background: var(--player-color);
+  background: color-mix(in srgb, var(--player-color) 45%, var(--white));
   line-height: 1.6em;
   text-align: center;
   vertical-align: middle;

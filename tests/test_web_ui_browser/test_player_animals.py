@@ -13,6 +13,7 @@ from .fake_socket import SONG, host_a_game_with_a_fake_socket, send, your_turn
 
 BOB_ORANGE = "rgb(255, 159, 28)"
 CAROL_YELLOW = "rgb(255, 210, 63)"
+TINT_TOLERANCE = 0.02
 
 
 def notification(page: Page, text: str) -> Locator:
@@ -36,6 +37,28 @@ def user_disconnected(name: str, player_names: list[str]) -> dict[str, Any]:
         "user_name": name,
         "player_names": player_names,
     }
+
+
+def srgb_channels(css_color: str) -> list[float]:
+    """Return the red, green and blue of an ``rgb()`` or ``color(srgb)`` value, 0 to 1."""
+    numbers = [float(n) for n in re.findall(r"[\d.]+", css_color)]
+    if css_color.startswith("rgb"):
+        return [n / 255 for n in numbers[:3]]
+    return numbers[:3]
+
+
+def is_tint_of(tint: str, colour: str) -> bool:
+    """Return True if ``tint`` is ``colour`` mixed with some, not all, white."""
+    tint_channels, colour_channels = srgb_channels(tint), srgb_channels(colour)
+    whiteness = [
+        (t - c) / (1 - c)
+        for t, c in zip(tint_channels, colour_channels, strict=True)
+        if c < 1
+    ]
+    return (
+        TINT_TOLERANCE < whiteness[0] < 1 - TINT_TOLERANCE
+        and max(whiteness) - min(whiteness) < TINT_TOLERANCE
+    )
 
 
 def test_notifications_about_a_player_start_with_their_animal(
@@ -109,7 +132,9 @@ def test_a_player_has_the_same_animal_and_colour_on_the_race_track_and_in_notifi
         runner = race.get_by_role("listitem").filter(has_text=name).get_by_text("🐼")
         chip = notification(page, f"{name} made a guess.").get_by_text("🐼")
         expect(runner).to_have_css("background-color", colour)
-        expect(chip).to_have_css("background-color", colour)
+        expect(chip).to_be_visible()
+        chip_background = chip.evaluate("el => getComputedStyle(el).backgroundColor")
+        assert is_tint_of(chip_background, colour), chip_background
         expect(chip).to_have_attribute("aria-hidden", "true")
 
 
