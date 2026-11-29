@@ -22,7 +22,12 @@ def timeline_songs(count: int) -> list[dict[str, Any]]:
 def play_a_round_on_a_phone(page: Page, base_url: str) -> WebSocketRoute:
     page.set_viewport_size(PHONE)
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(timeline_songs(15), target_song_count=20, others={"bob": 3, "carol": 5}))
+    send(
+        socket,
+        your_turn(
+            timeline_songs(15), target_song_count=20, others={"bob": 3, "carol": 5}
+        ),
+    )
     page.locator("#new-song").wait_for()
     return socket
 
@@ -57,6 +62,37 @@ def sent_guesses(socket: WebSocketRoute) -> list[int]:
     return guesses
 
 
+def timeline_scroll_position(page: Page) -> int:
+    return int(timeline(page).evaluate("el => el.scrollTop"))
+
+
+def guess_result(
+    result: str, song_list: list[dict[str, Any]], index: int
+) -> dict[str, Any]:
+    return {
+        "type": "guess_result",
+        "result": result,
+        "message": "Guess done.",
+        "last_song": LANDED_SONG,
+        "last_index": str(index),
+        "song_list": song_list,
+        "other_players": [],
+        "game_over": False,
+        "winner": "",
+        "target_song_count": 20,
+    }
+
+
+def top_of(locator: Locator) -> float:
+    box = locator.bounding_box()
+    assert box is not None
+    return box["y"]
+
+
+def race(page: Page) -> Locator:
+    return page.get_by_role("list", name="Race")
+
+
 def page_scroll_room(page: Page) -> int:
     return int(
         page.evaluate(
@@ -73,6 +109,57 @@ def test_the_page_itself_does_not_scroll_during_a_round(
     assert page_scroll_room(page) == 0
 
 
+def test_a_very_short_screen_falls_back_to_scrolling_the_page(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+
+    page.set_viewport_size({"width": 844, "height": 390})
+
+    assert page_scroll_room(page) > 0
+    timeline_box = timeline(page).bounding_box()
+    assert timeline_box is not None
+    assert timeline_box["height"] >= 200
+
+
+def test_the_game_over_screen_keeps_the_layout_with_the_winner_banner(
+    page: Page, base_url: str
+) -> None:
+    socket = play_a_round_on_a_phone(page, base_url)
+
+    send(socket, {"type": "game_over", "winner": "alice", "message": "alice has won!"})
+
+    winner_banner = page.get_by_text("You win!")
+    expect(winner_banner).to_be_visible()
+    expect(race(page)).to_be_visible()
+    assert page_scroll_room(page) == 0
+    assert top_of(winner_banner) < top_of(timeline(page))
+    scroll_the_timeline(page, 5000)
+    expect(timeline(page).get_by_text("Song 15")).to_be_in_viewport()
+
+
+def test_a_rejoining_player_gets_the_same_layout_with_their_timeline(
+    page: Page, base_url: str
+) -> None:
+    page.set_viewport_size(PHONE)
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(
+        socket,
+        {
+            "type": "player_rejoined",
+            "user_name": "alice",
+            "song_list": timeline_songs(15),
+            "message": "alice re-joined the game!",
+            "target_song_count": 20,
+            "other_players": [],
+        },
+    )
+
+    expect(timeline(page).get_by_text("Song 1", exact=True)).to_be_in_viewport()
+    expect(page.get_by_label("Username")).to_be_hidden()
+    assert page_scroll_room(page) == 0
+
 
 def test_the_new_song_stays_visible_at_the_newest_end_of_the_timeline(
     page: Page, base_url: str
@@ -83,6 +170,27 @@ def test_the_new_song_stays_visible_at_the_newest_end_of_the_timeline(
 
     expect(timeline(page).get_by_text("Song 15")).to_be_in_viewport()
     expect(page.locator("#new-song")).to_be_in_viewport()
+
+
+def test_dragging_to_the_bottom_edge_scrolls_only_the_timeline(
+    page: Page, base_url: str
+) -> None:
+    play_a_round_on_a_phone(page, base_url)
+    song = page.locator("#new-song").bounding_box()
+    box = timeline(page).bounding_box()
+    assert song is not None
+    assert box is not None
+
+    page.mouse.move(song["x"] + song["width"] / 2, song["y"] + song["height"] / 2)
+    page.mouse.down()
+    bottom_edge = box["y"] + box["height"] - 10
+    for _ in range(20):
+        page.mouse.move(box["x"] + box["width"] / 2, bottom_edge)
+        page.wait_for_timeout(50)
+
+    assert timeline_scroll_position(page) > 0
+    assert page_scroll_room(page) == 0
+    page.mouse.up()
 
 
 def test_the_new_song_can_be_dropped_into_the_last_gap_of_a_long_timeline(
@@ -112,10 +220,6 @@ def test_the_new_song_can_be_dropped_into_the_first_gap_of_a_long_timeline(
     assert guesses == [0]
 
 
-def timeline_scroll_position(page: Page) -> int:
-    return int(timeline(page).evaluate("el => el.scrollTop"))
-
-
 def test_the_timeline_keeps_its_scroll_position_when_a_new_round_redraws_it(
     page: Page, base_url: str
 ) -> None:
@@ -130,31 +234,12 @@ def test_the_timeline_keeps_its_scroll_position_when_a_new_round_redraws_it(
     assert timeline_scroll_position(page) == scrolled
 
 
-def guess_result(
-    result: str, song_list: list[dict[str, Any]], index: int
-) -> dict[str, Any]:
-    return {
-        "type": "guess_result",
-        "result": result,
-        "message": "Guess done.",
-        "last_song": LANDED_SONG,
-        "last_index": str(index),
-        "song_list": song_list,
-        "other_players": [],
-        "game_over": False,
-        "winner": "",
-        "target_song_count": 20,
-    }
-
-
 def test_a_correct_guess_scrolls_the_timeline_to_where_the_song_landed(
     page: Page, base_url: str
 ) -> None:
     socket = play_a_round_on_a_phone(page, base_url)
 
-    send(
-        socket, guess_result("correct", [*timeline_songs(15), LANDED_SONG], index=15)
-    )
+    send(socket, guess_result("correct", [*timeline_songs(15), LANDED_SONG], index=15))
 
     expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
 
@@ -167,16 +252,6 @@ def test_a_wrong_guess_scrolls_the_timeline_to_show_it(
     send(socket, guess_result("wrong", timeline_songs(15), index=15))
 
     expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
-
-
-def top_of(locator: Locator) -> float:
-    box = locator.bounding_box()
-    assert box is not None
-    return box["y"]
-
-
-def race(page: Page) -> Locator:
-    return page.get_by_role("list", name="Race")
 
 
 def test_the_own_progress_line_sits_above_the_new_song_and_names_the_player(

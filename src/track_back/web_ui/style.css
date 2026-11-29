@@ -282,7 +282,7 @@ body.in-game #game > * {
 
 body.in-game h1 {
   margin: 0 0 0.5rem;
-  font-size: 0.9rem;
+  font-size: 0.75rem;
 }
 
 body.in-game #game {
@@ -674,12 +674,11 @@ body.in-game #songTimeline {
   background-color: var(--gold);
   color: var(--text-dark);
   font-family: 'Press Start 2P', sans-serif;
-  font-size: 1.2rem;
+  font-size: 1rem;
   border: 1px dashed var(--border);
   text-align: center;
-  padding: 1rem;
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+  padding: 0.75rem;
+  margin: 0 0 0.5rem;
   border-radius: 8px;
 }
 
