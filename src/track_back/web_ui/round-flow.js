@@ -116,9 +116,9 @@ function createDragDrop (sendGuess, log) {
       onAdd: evt => {
         if (evt.item.id === 'new-song') {
           setEnabled(false)
-          if (sendGuess(evt.newIndex)) {
-            evt.item.remove()
-          } else {
+          // A sent Guess leaves the dropped Song in place until its result
+          // redraws the Timeline.
+          if (!sendGuess(evt.newIndex)) {
             newSongContainer.appendChild(evt.item)
             log('❌ Not connected to the server. Place the Song again once reconnected.')
             setEnabled(true)
