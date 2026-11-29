@@ -7,6 +7,9 @@ from .fake_socket import SONG, host_a_game_with_fake_sockets
 # The first reconnect waits 2 s; wait a little longer.
 FIRST_RECONNECT_MS = 2500
 MESSAGE_ARRIVAL_MS = 200
+# The Timeline's Songs slide for 150 ms after the new Song leaves; until then a
+# drop below them is ignored.
+SONG_SLIDE_MS = 200
 
 
 def test_coming_back_online_while_a_reconnect_waits_opens_one_socket(
@@ -101,6 +104,7 @@ def test_a_guess_the_server_answers_with_an_error_can_be_made_again(
 
     expect(page.locator("#newSongContainer #new-song")).to_be_visible()
     expect(timeline.locator("#new-song")).to_have_count(0)
+    page.wait_for_timeout(SONG_SLIDE_MS)
     page.locator("#new-song").drag_to(timeline)
     expect(timeline.locator("#new-song")).to_be_visible()
     page.wait_for_timeout(MESSAGE_ARRIVAL_MS)

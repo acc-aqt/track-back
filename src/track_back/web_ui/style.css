@@ -264,18 +264,50 @@ body {
   display: none !important;
 }
 
+body.in-game {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+}
+
+body.in-game > *,
+body.in-game #game > * {
+  flex-shrink: 0;
+}
+
+body.in-game h1 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+body.in-game #game {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+body.in-game #songTimeline {
+  flex: 1 1 0;
+  min-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 0.5rem;
+}
+
 #newSongContainer {
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.5rem;
 }
 
 #songTimeline {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 
 #songTimeline.drop-box {
-  position: relative;
   border: 1px dashed var(--border);
-  padding: 1.75rem 1rem;
+  padding: 0.4rem 0.75rem;
   min-height: 100px;
   border-radius: 8px;
   background-color: var(--section-main);
@@ -284,9 +316,7 @@ body {
 
 #songTimeline.drop-box::before,
 #songTimeline.drop-box::after {
-  position: absolute;
-  left: 0;
-  right: 0;
+  display: block;
   color: var(--text-dark);
   font-size: 0.75rem;
   font-weight: bold;
@@ -296,28 +326,23 @@ body {
 
 #songTimeline.drop-box::before {
   content: "⬆ Oldest";
-  top: 0.4rem;
+  margin-bottom: 0.4rem;
 }
 
 #songTimeline.drop-box::after {
   content: "⬇ Newest";
-  bottom: 0.4rem;
 }
-
-#songTimeline.drop-box.drag-active {
-  /* background-color: #0392d4; */
-}
-
 
 .song-entry {
   display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0.5rem;
+  padding: 0.3rem 0.5rem;
   background-color: var(--bg-light);
+  line-height: 1.25;
 }
 
 /* .new-song-box {
@@ -345,7 +370,7 @@ body {
 }
 
 .song-cover {
-  width: 80px;
+  width: 48px;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 6px;
@@ -534,13 +559,6 @@ body {
   to {
     transform: translate(var(--drift), 110vh) rotate(var(--spin));
   }
-}
-
-.timeline-header {
-  font-family: sans-serif;
-  text-align: center;
-  font-size: 1.2rem;
-  margin-bottom: 0rem;
 }
 
 .log-header {

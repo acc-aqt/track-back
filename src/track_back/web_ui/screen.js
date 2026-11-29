@@ -1,4 +1,5 @@
-// Owns which sections of the page are visible, using only the `hidden` attribute.
+// Owns which sections of the page are visible, using the `hidden` attribute,
+// and marks the playing and game-over screens on the body for their layout.
 // One screen shows at a time: setup, Lobby, playing or game over.
 
 const SECTIONS = [
@@ -8,14 +9,14 @@ const SECTIONS = [
   'controls-start',
   'lobby-qr',
   'game',
-  'timelineHeader',
   'progress',
   'songTimeline',
   'newSongContainer',
   'winnerHeader'
 ]
 
-const TIMELINE = ['game', 'timelineHeader', 'progress', 'songTimeline']
+const TIMELINE = ['game', 'progress', 'songTimeline']
+const GAME_SCREENS = ['playing', 'gameOver']
 
 let current = null
 let lobbyQrLoaded = false
@@ -53,6 +54,7 @@ export function showScreen (
   for (const id of SECTIONS) {
     document.getElementById(id).hidden = !visible.has(id)
   }
+  document.body.classList.toggle('in-game', GAME_SCREENS.includes(screen))
 }
 
 export const currentScreen = () => current?.screen ?? null

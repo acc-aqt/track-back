@@ -20,7 +20,7 @@ def screen_sections(page: Page) -> dict[str, list[Locator]]:
             page.get_by_alt_text("QR code to join this Game Session"),
         ],
         "playing": [
-            page.get_by_text("Your TrackBack Timeline"),
+            page.locator("#songTimeline"),
             page.get_by_role("progressbar", name="Your progress"),
         ],
         "game over": [page.get_by_text("You win!")],
