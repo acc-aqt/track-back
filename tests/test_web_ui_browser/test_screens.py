@@ -125,3 +125,24 @@ def test_a_guess_request_after_a_wrong_guess_does_not_hide_the_winner(
 
     expect_only_visible(page, "playing", "game over")
     expect(page.get_by_text("Drag the song")).to_be_hidden()
+
+
+def test_a_typed_in_server_url_shows_only_on_the_setup_screen(
+    page: Page, base_url: str
+) -> None:
+    page.route("**/server_config.js", lambda route: route.abort())
+    page.goto(base_url)
+    server_field = page.get_by_label("Server")
+    expect(server_field).to_be_visible()
+    server_field.fill("")
+
+    page.get_by_label("Username").fill("alice")
+    page.get_by_role("button", name="Edit").click()
+    page.get_by_label("Target Song Count").fill("1")
+    page.get_by_role("button", name="Host a Game").click()
+    expect(page.get_by_role("button", name="Start!")).to_be_visible()
+    expect(server_field).to_be_hidden()
+
+    page.get_by_role("button", name="Start!").click()
+    expect(page.locator("#new-song")).to_be_visible()
+    expect(server_field).to_be_hidden()

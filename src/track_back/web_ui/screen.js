@@ -3,6 +3,7 @@
 // One screen shows at a time: setup, Lobby, playing or game over.
 
 const SECTIONS = [
+  'controls-server',
   'controls',
   'controls-new-or-join',
   'joinGameConfigBox',
@@ -22,11 +23,13 @@ const GAME_SCREENS = ['playing', 'gameOver']
 
 let current = null
 let lobbyQrLoaded = false
+let serverUrlAsked = false
 
 const visibleSections = (screen, { hostAndJoin, sessionChoice, isHost, newSong }) => {
   switch (screen) {
     case 'setup':
       return [
+        serverUrlAsked && 'controls-server',
         'controls',
         hostAndJoin && 'controls-new-or-join',
         sessionChoice && 'joinGameConfigBox'
@@ -65,6 +68,17 @@ export const currentScreen = () => current?.screen ?? null
 const refresh = () => {
   if (current) {
     showScreen(current.screen, current.options)
+  }
+}
+
+// Without the server's configuration script, the setup screen asks for the
+// server URL. Before any screen is shown, the page is on the setup screen.
+export function askForServerUrl (ask) {
+  serverUrlAsked = ask
+  if (current) {
+    refresh()
+  } else {
+    document.getElementById('controls-server').hidden = !ask
   }
 }
 

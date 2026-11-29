@@ -14,7 +14,7 @@ let isHost = false
 
 // Without the server's configuration script, ask for the server URL.
 server.loadServerConfig().then(loaded => {
-  document.getElementById('controls-server').hidden = loaded
+  screen.askForServerUrl(!loaded)
   startApp()
 })
 
