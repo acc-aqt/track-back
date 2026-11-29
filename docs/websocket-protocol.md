@@ -51,8 +51,8 @@ When a player of the running game connects, they:
 1. receive `welcome`;
 2. are marked active again;
 3. receive their own state:
-   - if they still owe a guess for the current song: `your_turn` with their timeline, while everyone else receives `player_rejoined`;
-   - if they already guessed the current song: no `your_turn`, but `player_rejoined` (which contains their timeline) goes to everyone, including themselves.
+   - if they still owe a guess for the current song: `your_turn` with their timeline, the Target Song Count and every other player's progress, while everyone else receives `player_rejoined`;
+   - if they already guessed the current song: no `your_turn`, but `player_rejoined` (which contains their timeline, the Target Song Count and every other player's progress) goes to everyone, including themselves.
 
 If the name is not a player of the game, or that player already has an open WebSocket, the server sends `error` and closes the socket with code 1008.
 
@@ -91,7 +91,9 @@ Until then the finished game is deliberately not joinable: `GET /list-sessions` 
 
 **Timeline**: a list of Songs ordered by release year, oldest first. Sent as `song_list`.
 
-**Player**: `{"name": "<username>", "song_list": [<Song>, ...]}`.
+**Player**: `{"name": "<username>", "song_list": [<Song>, ...], "connected": true}`. `connected` is `false` for a Disconnected Player. A Player's song count is the length of their `song_list`.
+
+**Target Song Count**: sent as `target_song_count` (integer). It is the Timeline length that wins the game, the same for every Player of the Game Session.
 
 ## Server to client messages
 
@@ -112,6 +114,8 @@ Asks a player to place the song that is now playing. Sent to every active player
 | `message` | string | `Place the new Song in your Timeline!` on start and rejoin, `New round! Make your guess!` on a new round. |
 | `next_player` | string | The name of the receiving player. |
 | `song_list` | Timeline | The receiving player's timeline. |
+| `target_song_count` | integer | The Target Song Count. |
+| `other_players` | list of Player | Every other player with their timeline and connection state, in the order they joined. |
 
 ### `guess_result`
 
@@ -125,9 +129,10 @@ Sent only to the player who sent a valid `guess`.
 | `last_song` | Song | The song that was guessed. |
 | `last_index` | string | The guessed `index`, as a string. |
 | `song_list` | Timeline | The player's timeline after the guess. |
-| `other_players` | list of Player | Every other player with their timeline. |
+| `other_players` | list of Player | Every other player with their timeline and connection state. |
 | `game_over` | boolean | `true` if this guess won the game. |
 | `winner` | string | The winner's name, or `""` while the game continues. |
+| `target_song_count` | integer | The Target Song Count. |
 
 ### `other_player_guess`
 
@@ -138,6 +143,7 @@ Sent to every other connected player after a player's `guess_result`.
 | `player` | string | The guessing player. |
 | `result` | string | `correct` or `wrong`. |
 | `message` | string | `<player> made a guess. Guess was <result>.` |
+| `song_count` | integer | The length of the guessing player's timeline after the guess. |
 
 ### `player_joined`
 
@@ -157,6 +163,8 @@ Sent when a player reconnects to a running game. See [Connecting to a running ga
 | `user_name` | string | The returning player. |
 | `song_list` | Timeline | The returning player's timeline. |
 | `message` | string | `<user_name> re-joined the game! There are now <n> players: <names>.` |
+| `target_song_count` | integer | The Target Song Count. |
+| `other_players` | list of Player | Every player except the returning one, with their timeline and connection state. Together with `song_list`, this restores the progress of every player for a returning player who gets no `your_turn`. |
 
 ### `user_disconnected`
 
@@ -165,6 +173,7 @@ Broadcast to every connected player when a player's socket closes.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `message` | string | `<username> disconnected. <username> can try to re-join the game.` |
+| `user_name` | string | The player whose socket closed. |
 
 ### `game_over`
 
