@@ -1,53 +1,24 @@
-import json
 import re
 from typing import Any
 
 import pytest
-from playwright.sync_api import Locator, Page, WebSocketRoute, expect
+from playwright.sync_api import Locator, Page, expect
 
-SONG = {"title": "Song", "artist": "Artist", "release_year": 1999}
+from .fake_socket import (
+    SONG,
+    host_a_game_with_a_fake_socket,
+    other_players,
+    send,
+    your_turn,
+)
 
 
 def songs(count: int) -> list[dict[str, Any]]:
     return [SONG] * count
 
 
-def host_a_game_with_a_fake_socket(page: Page, base_url: str) -> WebSocketRoute:
-    sockets: list[WebSocketRoute] = []
-
-    def record(ws: WebSocketRoute) -> None:
-        sockets.append(ws)
-
-    page.route_web_socket(re.compile(r"/ws/"), record)
-    page.goto(base_url)
-    page.get_by_label("Username").fill("alice")
-    page.get_by_role("button", name="Host a Game").click()
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
-    return sockets[0]
-
-
 def progress_section(page: Page) -> Locator:
     return page.get_by_role("region", name="Progress")
-
-
-def send(socket: WebSocketRoute, message: dict[str, Any]) -> None:
-    socket.send(json.dumps(message))
-
-
-def your_turn(
-    own_count: int, target: int, others: dict[str, int] | None = None
-) -> dict[str, Any]:
-    return {
-        "type": "your_turn",
-        "message": "Place the new Song in your Timeline!",
-        "next_player": "alice",
-        "song_list": songs(own_count),
-        "target_song_count": target,
-        "other_players": [
-            {"name": name, "song_list": songs(count), "connected": True}
-            for name, count in (others or {}).items()
-        ],
-    }
 
 
 def guess_result(
@@ -61,10 +32,7 @@ def guess_result(
         "last_song": SONG,
         "last_index": "0",
         "song_list": songs(own_count),
-        "other_players": [
-            {"name": name, "song_list": songs(count), "connected": True}
-            for name, count in (others or {}).items()
-        ],
+        "other_players": other_players(others),
         "game_over": won,
         "winner": "alice" if won else "",
         "target_song_count": target,
@@ -76,7 +44,7 @@ def test_the_bar_shows_the_song_count_toward_the_target(
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
 
-    send(socket, your_turn(own_count=1, target=4))
+    send(socket, your_turn(songs(1), target_song_count=4))
 
     bar = page.get_by_role("progressbar")
     expect(page.get_by_text("1 / 4")).to_be_visible()
@@ -89,7 +57,7 @@ def test_a_correct_guess_moves_the_bar_and_a_wrong_guess_keeps_it(
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=1, target=4))
+    send(socket, your_turn(songs(1), target_song_count=4))
     bar = page.get_by_role("progressbar")
 
     send(socket, guess_result("correct", own_count=2, target=4))
@@ -118,7 +86,7 @@ def test_a_milestone_text_shows_how_close_the_player_is(
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
 
-    send(socket, your_turn(own_count=own_count, target=target))
+    send(socket, your_turn(songs(own_count), target_song_count=target))
 
     expect(progress_section(page)).to_contain_text(text)
 
@@ -142,7 +110,9 @@ def test_the_race_lists_every_player_by_song_count_with_the_own_row_highlighted(
 
     send(
         socket,
-        your_turn(own_count=2, target=4, others={"carol": 0, "dave": 2, "bob": 3}),
+        your_turn(
+            songs(2), target_song_count=4, others={"carol": 0, "dave": 2, "bob": 3}
+        ),
     )
 
     expect_race_order(page, "bob", "alice", "dave", "carol")
@@ -154,7 +124,7 @@ def test_a_runner_moves_when_another_player_guesses_correctly(
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 1}))
+    send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 1}))
     expect_race_order(page, "alice", "bob")
 
     send(
@@ -175,11 +145,11 @@ def test_the_race_stays_live_while_a_wrong_guess_is_shown(
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 1}))
+    send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 1}))
     send(socket, guess_result("wrong", own_count=2, target=4, others={"bob": 1}))
     expect(page.get_by_text("Guess was wrong")).to_be_visible()
 
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 3}))
+    send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 3}))
 
     expect(race_rows(page)).to_have_text(
         [re.compile("bob"), re.compile("alice")], timeout=1000
@@ -190,7 +160,7 @@ def test_a_disconnected_player_sleeps_until_they_rejoin(
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 1}))
+    send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 1}))
 
     send(
         socket,
@@ -249,7 +219,7 @@ def test_a_rejoining_player_gets_their_bar_and_the_race_back(
 
 def test_the_winner_crosses_the_finish_with_a_trophy(page: Page, base_url: str) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 3}))
+    send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 3}))
 
     send(
         socket,
@@ -272,7 +242,7 @@ def test_the_own_winning_guess_fills_the_bar_and_shows_the_trophy(
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(own_count=3, target=4, others={"bob": 1}))
+    send(socket, your_turn(songs(3), target_song_count=4, others={"bob": 1}))
 
     send(socket, guess_result("correct", own_count=4, target=4, others={"bob": 1}))
 
@@ -286,7 +256,7 @@ def test_the_progress_does_not_pulse_when_reduced_motion_is_requested(
     page.emulate_media(reduced_motion="reduce")
     socket = host_a_game_with_a_fake_socket(page, base_url)
 
-    send(socket, your_turn(own_count=3, target=4))
+    send(socket, your_turn(songs(3), target_song_count=4))
 
     expect(progress_section(page)).to_contain_text("One more song to win!")
     expect(page.get_by_role("progressbar")).to_have_css("animation-name", "none")
@@ -299,8 +269,8 @@ def test_the_progress_fits_a_narrow_phone_screen(page: Page, base_url: str) -> N
     send(
         socket,
         your_turn(
-            own_count=7,
-            target=10,
+            songs(7),
+            target_song_count=10,
             others={"a-very-long-username-indeed": 10, "bob": 0},
         ),
     )

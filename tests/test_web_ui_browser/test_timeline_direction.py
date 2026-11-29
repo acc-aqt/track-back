@@ -1,41 +1,10 @@
-import json
-import re
-from typing import Any
+from playwright.sync_api import Page, expect
 
-from playwright.sync_api import Page, WebSocketRoute, expect
+from .fake_socket import host_a_game_with_a_fake_socket, send, your_turn
 
 OLD_SONG = {"title": "Old Song", "artist": "Old Artist", "release_year": 1975}
 NEW_SONG = {"title": "New Song", "artist": "New Artist", "release_year": 2003}
 WRONG_SONG = {"title": "Wrong Song", "artist": "Wrong Artist", "release_year": 1987}
-
-
-def host_a_game_with_a_fake_socket(page: Page, base_url: str) -> WebSocketRoute:
-    sockets: list[WebSocketRoute] = []
-
-    def record(ws: WebSocketRoute) -> None:
-        sockets.append(ws)
-
-    page.route_web_socket(re.compile(r"/ws/"), record)
-    page.goto(base_url)
-    page.get_by_label("Username").fill("alice")
-    page.get_by_role("button", name="Host a Game").click()
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
-    return sockets[0]
-
-
-def send(socket: WebSocketRoute, message: dict[str, Any]) -> None:
-    socket.send(json.dumps(message))
-
-
-def your_turn(song_list: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "type": "your_turn",
-        "message": "Place the new Song in your Timeline!",
-        "next_player": "alice",
-        "song_list": song_list,
-        "target_song_count": 10,
-        "other_players": [],
-    }
 
 
 def test_each_timeline_row_shows_its_release_year_in_a_badge(

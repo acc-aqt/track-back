@@ -4,33 +4,15 @@ The expected animals and colours are the ones these Usernames have had on the
 race track since it was added: alice 🐸, bob 🐼 (orange), carol 🐼 (yellow), dave 🦄.
 """
 
-import json
 import re
 from typing import Any
 
-from playwright.sync_api import Locator, Page, WebSocketRoute, expect
+from playwright.sync_api import Locator, Page, expect
 
-SONG = {"title": "Song", "artist": "Artist", "release_year": 1999}
+from .fake_socket import SONG, host_a_game_with_a_fake_socket, send, your_turn
+
 BOB_ORANGE = "rgb(255, 159, 28)"
 CAROL_YELLOW = "rgb(255, 210, 63)"
-
-
-def host_a_game_with_a_fake_socket(page: Page, base_url: str) -> WebSocketRoute:
-    sockets: list[WebSocketRoute] = []
-
-    def record(ws: WebSocketRoute) -> None:
-        sockets.append(ws)
-
-    page.route_web_socket(re.compile(r"/ws/"), record)
-    page.goto(base_url)
-    page.get_by_label("Username").fill("alice")
-    page.get_by_role("button", name="Host a Game").click()
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
-    return sockets[0]
-
-
-def send(socket: WebSocketRoute, message: dict[str, Any]) -> None:
-    socket.send(json.dumps(message))
 
 
 def notification(page: Page, text: str) -> Locator:
@@ -56,19 +38,6 @@ def user_disconnected(name: str, player_names: list[str]) -> dict[str, Any]:
     }
 
 
-def your_turn(others: list[str]) -> dict[str, Any]:
-    return {
-        "type": "your_turn",
-        "message": "Place the new Song in your Timeline!",
-        "next_player": "alice",
-        "song_list": [SONG],
-        "target_song_count": 4,
-        "other_players": [
-            {"name": name, "song_list": [SONG], "connected": True} for name in others
-        ],
-    }
-
-
 def test_notifications_about_a_player_start_with_their_animal(
     page: Page, base_url: str
 ) -> None:
@@ -76,7 +45,7 @@ def test_notifications_about_a_player_start_with_their_animal(
 
     send(socket, player_joined("bob", ["alice", "bob"]))
     send(socket, player_joined("dave", ["alice", "bob", "dave"]))
-    send(socket, your_turn(others=["bob", "dave"]))
+    send(socket, your_turn([SONG], 4, others={"bob": 1, "dave": 1}))
     send(
         socket,
         {
@@ -121,7 +90,7 @@ def test_a_player_has_the_same_animal_and_colour_on_the_race_track_and_in_notifi
     page: Page, base_url: str
 ) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(others=["bob", "carol"]))
+    send(socket, your_turn([SONG], 4, others={"bob": 1, "carol": 1}))
 
     for name in ["bob", "carol"]:
         send(
@@ -175,7 +144,7 @@ def test_the_start_button_shows_the_animals_of_the_players_in_the_lobby(
 
 def test_no_rock_star_emoji_stands_for_a_player(page: Page, base_url: str) -> None:
     socket = host_a_game_with_a_fake_socket(page, base_url)
-    send(socket, your_turn(others=["bob"]))
+    send(socket, your_turn([SONG], 4, others={"bob": 1}))
     send(
         socket,
         {
