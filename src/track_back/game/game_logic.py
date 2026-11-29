@@ -1,6 +1,5 @@
 """Contains the GameLogic class that implements the game logic."""
 
-import logging
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -10,8 +9,6 @@ from track_back.game.simultaneous_round import SimultaneousRound
 from track_back.game.song import Song
 from track_back.music_service.abstract_adapter import AbstractMusicServiceAdapter
 from track_back.music_service.error import MusicServiceError
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -51,7 +48,6 @@ class GameLogic:
         self.players: list[Player] = []
 
         self.music_service = music_service
-        self.round_song: Song | None = None
 
         self.running = False
         self.winner: Player | None = None
@@ -64,41 +60,40 @@ class GameLogic:
             raise MusicPlaybackError(self.music_service.service_name) from e
         self.players = players
         self.running = True
-        self.round_song = None
 
-    def handle_guess(
-        self, username: str, insert_index: int
-    ) -> GuessResult | GuessRejected:
-        """Handle a player's guess of the current song."""
+    def check_guess(self, username: str, insert_index: int) -> GuessRejected | None:
+        """Return why the game won't accept this Guess, or None if it would."""
         if not self.running:
             return GuessRejected("Game not running.")
         if self.round_tracker.has_guessed(username):
             return GuessRejected(f"{username} has already guessed this song.")
+        player = self.get_player(username)
+        if player is None or not 0 <= insert_index <= len(player.timeline):
+            return GuessRejected(f"Invalid position {insert_index}.")
+        return None
+
+    def handle_guess(
+        self, username: str, insert_index: int, song: Song
+    ) -> GuessResult | GuessRejected:
+        """Judge a player's Guess of the Round's Song."""
+        if rejection := self.check_guess(username, insert_index):
+            return rejection
 
         player = next(player for player in self.players if player.name == username)
-        if not 0 <= insert_index <= len(player.timeline):
-            return GuessRejected(f"Invalid position {insert_index}.")
-
-        song = self._round_song()
         correct = self.verify_choice(player.timeline, insert_index, song)
-        won = correct and len(player.timeline) + 1 >= self.target_song_count
-        round_complete = not won and self._is_last_owed_guess(username)
-        if round_complete:
-            # Skip before recording anything, so a failed skip leaves the Guess retryable.
-            self.music_service.next_track()
-
         if correct:
             player.add_to_timeline(insert_index, song)
         other_players = [other for other in self.players if other != player]
-        if won:
+        if correct and len(player.timeline) >= self.target_song_count:
             self.running = False
             self.winner = player
             return GuessResult(
                 player, correct, song, insert_index, other_players, winner=player
             )
 
+        round_complete = self._is_last_owed_guess(username)
         if round_complete:
-            self._start_next_round()
+            self.round_tracker.start_next()
         else:
             self.round_tracker.record_guess(username)
         return GuessResult(
@@ -118,13 +113,7 @@ class GameLogic:
             self._connected_usernames()
         ):
             return False
-        try:
-            self.music_service.next_track()
-        except MusicServiceError:
-            logger.warning(
-                "Could not skip to the next track; starting the Round anyway."
-            )
-        self._start_next_round()
+        self.round_tracker.start_next()
         return True
 
     def _connected_usernames(self) -> set[str]:
@@ -133,26 +122,6 @@ class GameLogic:
     def _is_last_owed_guess(self, username: str) -> bool:
         guessed = self.round_tracker.players_already_guessed | {username}
         return self._connected_usernames() <= guessed
-
-    def _start_next_round(self) -> None:
-        self.round_tracker.start_next()
-        self.round_song = None
-
-    def _round_song(self) -> Song:
-        """Return the Round's Song, reading it on the Round's first Guess.
-
-        Reading it then rather than at the Round's start gives a skip to the
-        next track time to take effect. If nothing is playing, for example
-        because the music was paused, it starts playback once and reads again.
-        """
-        if self.round_song is None:
-            try:
-                self.round_song = self.music_service.current_song()
-            except MusicServiceError:
-                logger.info("Could not read the Round's Song; starting playback.")
-                self.music_service.start_playback()
-                self.round_song = self.music_service.current_song()
-        return self.round_song
 
     @staticmethod
     def verify_choice(timeline: list[Song], index: int, selected_song: Song) -> bool:

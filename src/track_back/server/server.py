@@ -120,7 +120,7 @@ async def _handle_guess_message(
         return
     session = context.session
     try:
-        outgoing = session.guess(context.username, index)
+        outgoing = await session.guess(context.username, index)
     except MusicServiceError as e:
         await _send(context.websocket, error_message(str(e)))
         return

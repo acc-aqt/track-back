@@ -35,6 +35,7 @@ from track_back.server.messages import (
     to_player,
     welcome_message,
 )
+from track_back.server.round_song import RoundSong
 
 EMPTY_SESSION_GRACE_PERIOD_SECONDS = 10 * 60
 
@@ -50,6 +51,7 @@ class GameSession:
     def __init__(self, session_name: str, game_logic: GameLogic) -> None:
         self.session_name = session_name
         self.game_logic = game_logic
+        self.round_song = RoundSong(game_logic.music_service)
         self.players: list[Player] = []
         self.connection_manager = ConnectionManager()
         self.empty_since: float | None = None
@@ -98,6 +100,7 @@ class GameSession:
             raise PlayersNotConnectedError(unconnected)
         # The game logic shares this record of Players for the rest of the game.
         self.game_logic.start_game(self.players)
+        self.round_song.start_first_round()
         return self._guess_requests(GUESS_REQUEST_TEXT)
 
     def connect(self, username: str) -> list[OutgoingMessage]:
@@ -128,9 +131,12 @@ class GameSession:
             ]
         return [welcome, to_everyone(rejoined)]
 
-    def guess(self, username: str, index: int) -> list[OutgoingMessage]:
-        """Judge a Player's Guess and tell everyone how it went."""
-        result = self.game_logic.handle_guess(username, index)
+    async def guess(self, username: str, index: int) -> list[OutgoingMessage]:
+        """Judge a Player's Guess against the Round's Song and tell everyone how it went."""
+        if rejection := self.game_logic.check_guess(username, index):
+            return [to_player(username, error_message(rejection.reason))]
+        song = await self.round_song.get()
+        result = self.game_logic.handle_guess(username, index, song)
         if isinstance(result, GuessRejected):
             return [to_player(username, error_message(result.reason))]
 
@@ -144,6 +150,7 @@ class GameSession:
         if result.winner is not None:
             outgoing.append(to_everyone(game_over_message(result.winner.name)))
         elif result.round_complete:
+            self.round_song.start_next_round()
             outgoing.extend(self._guess_requests(NEW_ROUND_TEXT))
         return outgoing
 
@@ -154,6 +161,7 @@ class GameSession:
             self.players = [p for p in self.players if p.name != username]
             return outgoing
         if self.game_logic.player_disconnected(username):
+            self.round_song.start_next_round()
             outgoing.extend(self._guess_requests(NEW_ROUND_TEXT))
         return outgoing
 
