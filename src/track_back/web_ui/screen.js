@@ -9,13 +9,13 @@ const SECTIONS = [
   'lobby-qr',
   'game',
   'timelineHeader',
-  'songCount',
+  'progress',
   'songTimeline',
   'newSongContainer',
   'winnerHeader'
 ]
 
-const TIMELINE = ['game', 'timelineHeader', 'songCount', 'songTimeline']
+const TIMELINE = ['game', 'timelineHeader', 'progress', 'songTimeline']
 
 let current = null
 let lobbyQrLoaded = false

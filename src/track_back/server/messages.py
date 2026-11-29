@@ -69,7 +69,10 @@ def error_message(message: str) -> dict[str, Any]:
 
 
 def guess_request_message(
-    player: Player, message: str = GUESS_REQUEST_TEXT
+    player: Player,
+    other_players: list[Player],
+    target_song_count: int,
+    message: str = GUESS_REQUEST_TEXT,
 ) -> dict[str, Any]:
     """Build the message asking a player to place the current song."""
     return {
@@ -77,10 +80,12 @@ def guess_request_message(
         "message": message,
         "next_player": player.name,
         "song_list": _timeline(player.timeline),
+        "target_song_count": target_song_count,
+        "other_players": [_player_entry(other) for other in other_players],
     }
 
 
-def guess_result_message(result: GuessResult) -> dict[str, Any]:
+def guess_result_message(result: GuessResult, target_song_count: int) -> dict[str, Any]:
     """Build the message telling the guessing player how their Guess went."""
     winner = result.winner.name if result.winner else ""
     return {
@@ -94,6 +99,7 @@ def guess_result_message(result: GuessResult) -> dict[str, Any]:
         "song_list": _timeline(result.player.timeline),
         "game_over": bool(winner),
         "winner": winner,
+        "target_song_count": target_song_count,
     }
 
 
@@ -106,6 +112,7 @@ def other_player_guess_message(result: GuessResult) -> dict[str, Any]:
         "player": username,
         "result": outcome,
         "message": f"{username} made a guess. Guess was {outcome}.",
+        "song_count": len(result.player.timeline),
     }
 
 
@@ -114,6 +121,7 @@ def player_disconnected_message(username: str) -> dict[str, Any]:
     return {
         "type": MessageType.PLAYER_DISCONNECTED,
         "message": f"{username} disconnected. {username} can try to re-join the game.",
+        "user_name": username,
     }
 
 
@@ -135,13 +143,20 @@ def player_joined_message(user_name: str, player_names: list[str]) -> dict[str, 
     }
 
 
-def player_rejoined_message(player: Player, player_names: list[str]) -> dict[str, Any]:
+def player_rejoined_message(
+    player: Player,
+    player_names: list[str],
+    other_players: list[Player],
+    target_song_count: int,
+) -> dict[str, Any]:
     """Build the message announcing a player back in the running game."""
     return {
         "type": MessageType.PLAYER_REJOINED,
         "message": f"{player.name} re-joined the game! {_players_summary(player_names)}",
         "song_list": _timeline(player.timeline),
         "user_name": player.name,
+        "target_song_count": target_song_count,
+        "other_players": [_player_entry(other) for other in other_players],
     }
 
 
@@ -158,4 +173,8 @@ def _timeline(songs: list[Song]) -> list[dict[str, str | int]]:
 
 
 def _player_entry(player: Player) -> dict[str, Any]:
-    return {"name": player.name, "song_list": _timeline(player.timeline)}
+    return {
+        "name": player.name,
+        "song_list": _timeline(player.timeline),
+        "connected": player.is_connected,
+    }

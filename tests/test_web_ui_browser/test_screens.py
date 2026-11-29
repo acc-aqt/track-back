@@ -21,7 +21,7 @@ def screen_sections(page: Page) -> dict[str, list[Locator]]:
         ],
         "playing": [
             page.get_by_text("Your TrackBack Timeline"),
-            page.get_by_text("Song count:"),
+            page.get_by_role("progressbar", name="Your progress"),
         ],
         "game over": [page.get_by_text("You win!")],
     }
@@ -104,10 +104,20 @@ def test_a_guess_request_after_a_wrong_guess_does_not_hide_the_winner(
                 "song_list": [SONG],
                 "last_index": 0,
                 "last_song": SONG,
+                "target_song_count": 2,
             }
         )
     )
-    sockets[0].send(json.dumps({"type": "your_turn", "song_list": [SONG]}))
+    sockets[0].send(
+        json.dumps(
+            {
+                "type": "your_turn",
+                "next_player": "alice",
+                "song_list": [SONG],
+                "target_song_count": 2,
+            }
+        )
+    )
     sockets[0].send(json.dumps({"type": "game_over", "winner": "alice"}))
     expect(page.get_by_text("You win!")).to_be_visible()
     page.wait_for_timeout(WRONG_GUESS_PAUSE_MS)

@@ -2,6 +2,7 @@
 // place, the result of a Guess, the Timeline after a Rejoin and the Winner.
 // After a wrong Guess it pauses, and a guess request arriving meanwhile waits.
 
+import * as progress from './progress.js'
 import * as screen from './screen.js'
 import { resolveServerUrl } from './server-client.js'
 
@@ -51,13 +52,44 @@ const buildSongEntry = (song, extraClass = '') => {
   return entry
 }
 
-const showSongCount = count => {
-  document.getElementById('songCount').textContent = `Song count: ${count}`
+const showProgress = data =>
+  progress.setAll({
+    target: data.target_song_count,
+    ownCount: (data.song_list || []).length,
+    others: data.other_players
+  })
+
+const CONFETTI_PIECES = 80
+const CONFETTI_TIME = 4000
+const CONFETTI_COLORS = [
+  'var(--rainbow-pink)', 'var(--rainbow-orange)', 'var(--rainbow-yellow)',
+  'var(--rainbow-teal)', 'var(--rainbow-blue)', 'var(--rainbow-purple)'
+]
+
+function celebrate () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+  const confetti = document.createElement('div')
+  confetti.className = 'confetti'
+  confetti.setAttribute('aria-hidden', 'true')
+  for (let i = 0; i < CONFETTI_PIECES; i++) {
+    const piece = document.createElement('span')
+    piece.className = 'confetti-piece'
+    piece.style.left = `${Math.random() * 100}%`
+    piece.style.backgroundColor = CONFETTI_COLORS[i % CONFETTI_COLORS.length]
+    piece.style.animationDelay = `${Math.random() * 0.8}s`
+    piece.style.animationDuration = `${2 + Math.random() * 1.5}s`
+    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 40}vw`)
+    piece.style.setProperty('--spin', `${Math.round(Math.random() * 1080)}deg`)
+    confetti.append(piece)
+  }
+  document.body.append(confetti)
+  setTimeout(() => confetti.remove(), CONFETTI_TIME)
 }
 
 function showTimeline (list) {
   screen.showScreen('playing')
-  showSongCount(list.length)
   document
     .getElementById('songTimeline')
     .replaceChildren(...list.map(s => buildSongEntry(s)))
@@ -153,11 +185,16 @@ export function createRoundFlow ({ log, sendGuess }) {
     if (over) {
       return
     }
+    // The race stays live while a wrong Guess is still on screen.
+    showProgress(data)
     if (paused) {
       queuedGuessRequest = data
       return
     }
+    showNewSong(data)
+  }
 
+  function showNewSong (data) {
     showTimeline(data.song_list || [])
 
     const randomCover =
@@ -181,16 +218,19 @@ export function createRoundFlow ({ log, sendGuess }) {
       if (queuedGuessRequest) {
         const data = queuedGuessRequest
         queuedGuessRequest = null
-        guessRequest(data)
+        showNewSong(data)
       }
     }, WRONG_GUESS_DISPLAY_TIME + FADE_DURATION)
   }
 
   function guessResult (data) {
     const list = data.song_list || []
+    showProgress(data)
+    if (data.game_over && data.winner) {
+      progress.setWinner(data.winner)
+    }
     if (data.result === 'correct') {
       log(`✅ Guess was correct: ${data.message}`)
-      showSongCount(list.length)
     } else {
       log(`❌ Guess was wrong: ${data.message}`)
     }
@@ -206,8 +246,9 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
   }
 
-  function rejoin (songList) {
-    showTimeline(songList || [])
+  function rejoin (data) {
+    showTimeline(data.song_list || [])
+    showProgress(data)
     log('👋🏻 Welcome back! Waiting for the others to guess.')
   }
 
@@ -217,6 +258,10 @@ export function createRoundFlow ({ log, sendGuess }) {
     queuedGuessRequest = null
     dragDrop.setEnabled(false)
     log(`🏁 Game Over! Winner: ${winner}`)
+    progress.setWinner(winner)
+    if (winnerIsYou) {
+      celebrate()
+    }
     screen.showScreen('gameOver')
     document.getElementById('winnerHeader').replaceChildren(
       ...(winnerIsYou

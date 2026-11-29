@@ -91,6 +91,8 @@ def test_start_and_next_round_send_your_turn(
             "message": "Place the new Song in your Timeline!",
             "next_player": "alice",
             "song_list": [],
+            "target_song_count": 2,
+            "other_players": [{"name": "bob", "song_list": [], "connected": True}],
         }
         assert _receive(ws2)["next_player"] == "bob"
 
@@ -101,6 +103,7 @@ def test_start_and_next_round_send_your_turn(
             "player": "alice",
             "result": "correct",
             "message": "alice made a guess. Guess was correct.",
+            "song_count": 1,
         }
 
         ws2.send_json({"type": "guess", "index": 0})
@@ -112,6 +115,10 @@ def test_start_and_next_round_send_your_turn(
             "message": "New round! Make your guess!",
             "next_player": "alice",
             "song_list": [YESTERDAY],
+            "target_song_count": 2,
+            "other_players": [
+                {"name": "bob", "song_list": [YESTERDAY], "connected": True}
+            ],
         }
         assert _receive(ws2)["type"] == "your_turn"
 
@@ -173,6 +180,7 @@ def test_disconnect_and_rejoin_are_broadcast(
         assert _receive(ws1) == {
             "type": "user_disconnected",
             "message": "bob disconnected. bob can try to re-join the game.",
+            "user_name": "bob",
         }
 
         _join(client, session_name, "bob")
@@ -183,6 +191,10 @@ def test_disconnect_and_rejoin_are_broadcast(
                 "message": "Place the new Song in your Timeline!",
                 "next_player": "bob",
                 "song_list": [],
+                "target_song_count": 2,
+                "other_players": [
+                    {"name": "alice", "song_list": [], "connected": True}
+                ],
             }
             assert _receive(ws1) == {
                 "type": "player_rejoined",
@@ -190,6 +202,10 @@ def test_disconnect_and_rejoin_are_broadcast(
                 "There are now 2 players: alice, bob.",
                 "song_list": [],
                 "user_name": "bob",
+                "target_song_count": 2,
+                "other_players": [
+                    {"name": "alice", "song_list": [], "connected": True}
+                ],
             }
 
 
@@ -207,3 +223,95 @@ def test_non_string_message_type_is_unknown(
         _receive(ws)
         ws.send_json({"type": message_type})
         assert _receive(ws) == {"type": "error", "message": "Unknown message type."}
+
+
+def test_your_turn_carries_target_and_every_other_players_progress(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """your_turn tells each Player the target and how far the others are."""
+    session_name = "your-turn-progress"
+    create_and_join(session_name, "alice", "bob")
+
+    with (
+        client.websocket_connect(f"/ws/{session_name}/alice") as ws1,
+        client.websocket_connect(f"/ws/{session_name}/bob") as ws2,
+    ):
+        _receive(ws1)
+        _receive(ws2)
+        client.post("/start", json={"game_id": session_name})
+
+        alice_turn = _receive(ws1)
+        assert alice_turn["target_song_count"] == 2
+        assert alice_turn["other_players"] == [
+            {"name": "bob", "song_list": [], "connected": True}
+        ]
+        assert _receive(ws2)["other_players"] == [
+            {"name": "alice", "song_list": [], "connected": True}
+        ]
+
+
+def test_guess_result_carries_target_and_disconnected_players(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """guess_result names the target and shows a Disconnected Player as such."""
+    session_name = "guess-result-progress"
+    create_and_join(session_name, "alice", "bob", "carol")
+
+    with (
+        client.websocket_connect(f"/ws/{session_name}/alice") as alice,
+        client.websocket_connect(f"/ws/{session_name}/carol") as carol,
+    ):
+        _receive(alice)
+        _receive(carol)
+        with client.websocket_connect(f"/ws/{session_name}/bob") as bob:
+            _receive(bob)
+            client.post("/start", json={"game_id": session_name})
+            _receive(alice)
+            _receive(carol)
+            _receive(bob)
+        assert _receive(alice)["type"] == "user_disconnected"
+
+        alice.send_json({"type": "guess", "index": 0})
+        result = _receive(alice)
+        assert result["target_song_count"] == 2
+        _receive_until(carol, "other_player_guess")
+        assert result["other_players"] == [
+            {"name": "bob", "song_list": [], "connected": False},
+            {"name": "carol", "song_list": [], "connected": True},
+        ]
+
+
+def test_other_player_guess_carries_the_guessers_song_count(
+    client: TestClient, create_and_join: Callable[..., None]
+) -> None:
+    """The others learn the guesser's Timeline length after correct and wrong Guesses."""
+    session_name = "other-guess-progress"
+    create_and_join(session_name, "alice", "bob")
+
+    with (
+        client.websocket_connect(f"/ws/{session_name}/alice") as ws1,
+        client.websocket_connect(f"/ws/{session_name}/bob") as ws2,
+    ):
+        _receive(ws1)
+        _receive(ws2)
+        client.post("/start", json={"game_id": session_name})
+        _receive(ws1)
+        _receive(ws2)
+
+        ws1.send_json({"type": "guess", "index": 0})
+        _receive(ws1)
+        correct = _receive(ws2)
+        assert correct["result"] == "correct"
+        assert correct["song_count"] == 1
+
+        ws2.send_json({"type": "guess", "index": 0})
+        _receive(ws2)
+        _receive(ws1)
+        _receive_until(ws1, "your_turn")
+        _receive_until(ws2, "your_turn")
+
+        ws1.send_json({"type": "guess", "index": 0})
+        _receive(ws1)
+        wrong = _receive(ws2)
+        assert wrong["result"] == "wrong"
+        assert wrong["song_count"] == 1

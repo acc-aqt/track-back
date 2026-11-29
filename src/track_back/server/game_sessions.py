@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from typing import Any
 
 from track_back.game.errors import GameAlreadyRunningError
 from track_back.game.game_logic import GameLogic, GuessRejected
@@ -113,11 +114,16 @@ class GameSession:
 
         player = self._rejoining_player(username)
         player.is_connected = True
-        rejoined = player_rejoined_message(player, self._player_names())
+        rejoined = player_rejoined_message(
+            player,
+            self._player_names(),
+            self._other_players(player),
+            self.game_logic.target_song_count,
+        )
         if self.game_logic.owes_guess(username):
             return [
                 welcome,
-                to_player(username, guess_request_message(player)),
+                to_player(username, self._guess_request(player, GUESS_REQUEST_TEXT)),
                 to_everyone_except(username, rejoined),
             ]
         return [welcome, to_everyone(rejoined)]
@@ -129,7 +135,10 @@ class GameSession:
             return [to_player(username, error_message(result.reason))]
 
         outgoing = [
-            to_player(username, guess_result_message(result)),
+            to_player(
+                username,
+                guess_result_message(result, self.game_logic.target_song_count),
+            ),
             to_everyone_except(username, other_player_guess_message(result)),
         ]
         if result.winner is not None:
@@ -163,10 +172,21 @@ class GameSession:
 
     def _guess_requests(self, text: str) -> list[OutgoingMessage]:
         return [
-            to_player(player.name, guess_request_message(player, text))
+            to_player(player.name, self._guess_request(player, text))
             for player in self.game_logic.players_owing_guess()
             if player.is_connected
         ]
+
+    def _guess_request(self, player: Player, text: str) -> dict[str, Any]:
+        return guess_request_message(
+            player,
+            self._other_players(player),
+            self.game_logic.target_song_count,
+            text,
+        )
+
+    def _other_players(self, player: Player) -> list[Player]:
+        return [other for other in self.players if other is not player]
 
     def _player(self, username: str) -> Player | None:
         return next((p for p in self.players if p.name == username), None)
