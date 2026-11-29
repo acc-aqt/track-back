@@ -5,6 +5,7 @@ import logging
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 
+from track_back.game.errors import MusicPlaybackError
 from track_back.game.song import Song
 from track_back.music_service.abstract_adapter import AbstractMusicServiceAdapter
 from track_back.music_service.error import MusicServiceError
@@ -28,6 +29,15 @@ class RoundSong:
     def __init__(self, music_service: AbstractMusicServiceAdapter) -> None:
         self._music_service = music_service
         self._lookup: Future[Song] | None = None
+
+    async def start_playback(self) -> None:
+        """Start the music for a game that is about to start."""
+        try:
+            await asyncio.wrap_future(
+                _music_service_calls.submit(self._music_service.start_playback)
+            )
+        except MusicServiceError as e:
+            raise MusicPlaybackError(self._music_service.service_name) from e
 
     def start_first_round(self) -> None:
         """Read the Song of a game that has just started playing."""

@@ -31,6 +31,7 @@ def test_full_game_one_round() -> None:
         target_song_count=1,
         music_service=music_service,
     )
+    music_service.start_playback()
     game.start_game(players=[player_1, player_2])
     # Simulate one user input: "0" to insert at start
 

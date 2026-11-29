@@ -131,6 +131,22 @@ class GatedMusicService(AbstractMusicServiceAdapter):
             return self._read_begun.wait_for(lambda: self.reads >= count, timeout=5)
 
 
+class GatedPlaybackMusicService(SkippingMusicService):
+    """A Music Service whose playback starts only once the test opens its gate."""
+
+    service_name = "Gated Playback Music Service"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.gate = threading.Event()
+        self.playback_begun = threading.Event()
+        self.waited_in_vain = False
+
+    def start_playback(self) -> None:
+        self.playback_begun.set()
+        self.waited_in_vain = not self.gate.wait(timeout=2)
+
+
 @pytest.fixture
 def music_service() -> SkippingMusicService:
     return SkippingMusicService()
@@ -352,6 +368,33 @@ def test_players_get_prompt_replies_while_a_song_is_being_read() -> None:
 
             slow_music_service.gate.set()
             assert _receive(alice)["type"] == "guess_result"
+
+
+def test_players_get_prompt_replies_while_a_game_starts_its_playback() -> None:
+    slow_music_service = GatedPlaybackMusicService()
+    with _client_for(slow_music_service, SkippingMusicService()) as client:
+        _create(client, "slow", "alice")
+        _create(client, "quick", "carol")
+        with (
+            client.websocket_connect("/ws/slow/alice") as alice,
+            client.websocket_connect("/ws/quick/carol") as carol,
+        ):
+            assert _receive(alice)["type"] == "welcome"
+            slow_start = threading.Thread(
+                target=client.post,
+                args=("/start",),
+                kwargs={"json": {"game_id": "slow"}},
+            )
+            slow_start.start()
+            assert slow_music_service.playback_begun.wait(timeout=2)
+
+            _start(client, "quick", carol)
+            assert _play_round(carol)[0]["type"] == "guess_result"
+
+            slow_music_service.gate.set()
+            slow_start.join()
+            assert _receive(alice)["type"] == "your_turn"
+            assert not slow_music_service.waited_in_vain, "carol waited for the gate"
 
 
 def test_the_guess_request_carries_nothing_about_the_rounds_song(

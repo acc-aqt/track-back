@@ -3,12 +3,10 @@
 from dataclasses import dataclass
 from itertools import pairwise
 
-from track_back.game.errors import MusicPlaybackError
 from track_back.game.player import Player
 from track_back.game.simultaneous_round import SimultaneousRound
 from track_back.game.song import Song
 from track_back.music_service.abstract_adapter import AbstractMusicServiceAdapter
-from track_back.music_service.error import MusicServiceError
 
 
 @dataclass(frozen=True)
@@ -53,11 +51,7 @@ class GameLogic:
         self.winner: Player | None = None
 
     def start_game(self, players: list[Player]) -> None:
-        """Start the game with the given players."""
-        try:
-            self.music_service.start_playback()
-        except MusicServiceError as e:
-            raise MusicPlaybackError(self.music_service.service_name) from e
+        """Start the game with the given players; the music is already playing."""
         self.players = players
         self.running = True
 

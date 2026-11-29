@@ -334,7 +334,7 @@ class Server:
         session_name = req.game_id
         session = self.game_sessions.get_game_session(session_name)
 
-        await session.connection_manager.deliver(session.start())
+        await session.connection_manager.deliver(await session.start())
 
         return JSONResponse(
             content={"message": f"Game session {session_name} started."}

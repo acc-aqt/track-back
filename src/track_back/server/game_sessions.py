@@ -89,15 +89,12 @@ class GameSession:
         self.players.append(Player(username, is_connected=False))
         return [to_everyone(player_joined_message(username, self._player_names()))]
 
-    def start(self) -> list[OutgoingMessage]:
-        """Start the game and ask every Player for their first Guess."""
-        self._check_not_over()
-        if self.is_running:
-            raise GameAlreadyRunningError(self.session_name)
-        if not self.players:
-            raise NotEnoughPlayersError
-        if unconnected := self._disconnected_player_names():
-            raise PlayersNotConnectedError(unconnected)
+    async def start(self) -> list[OutgoingMessage]:
+        """Start the music and the game, and ask every Player for their first Guess."""
+        self._check_startable()
+        await self.round_song.start_playback()
+        # Players may have come or gone, or the game started, while the music started.
+        self._check_startable()
         # The game logic shares this record of Players for the rest of the game.
         self.game_logic.start_game(self.players)
         self.round_song.start_first_round()
@@ -167,6 +164,15 @@ class GameSession:
 
     def _disconnected_announcement(self, username: str) -> OutgoingMessage:
         return to_everyone(player_disconnected_message(username, self._player_names()))
+
+    def _check_startable(self) -> None:
+        self._check_not_over()
+        if self.is_running:
+            raise GameAlreadyRunningError(self.session_name)
+        if not self.players:
+            raise NotEnoughPlayersError
+        if unconnected := self._disconnected_player_names():
+            raise PlayersNotConnectedError(unconnected)
 
     def _check_not_over(self) -> None:
         if self.game_logic.winner is not None:
