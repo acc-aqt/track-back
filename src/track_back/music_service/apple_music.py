@@ -1,9 +1,13 @@
 """Implementation of the AppleMusicAdapter class."""
 
+import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
+
+import httpx
 
 from track_back.game.song import Song
 from track_back.music_service.abstract_adapter import AbstractMusicServiceAdapter
@@ -14,6 +18,15 @@ OSA_SCRIPT_PATH = "osascript"
 SIPS_PATH = "sips"
 COVER_SIZE_PX = 300
 COVER_TIMEOUT_SECONDS = 5
+ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
+YEAR_LOOKUP_TIMEOUT_SECONDS = 5
+DEFAULT_STORE_COUNTRY = "US"
+DEFAULTS_PATH = "defaults"
+VERSION_SUFFIX = re.compile(r"\s*(\([^()]*\)|\[[^\[\]]*\]|\s-\s.*)$")
+ARTIST_SEPARATOR = re.compile(
+    r"\s*(?:&|,|\bfeat\.?|\bft\.?|\bfeaturing\b|\bx\b|\band\b|\bvs\.?)\s*",
+    re.IGNORECASE,
+)
 
 EXPORT_ARTWORK_SCRIPT = """
 on run argv
@@ -85,6 +98,8 @@ class AppleMusicAdapter(AbstractMusicServiceAdapter):
             ) from err
 
         release_year_int = int(release_year) if release_year.isdigit() else 0
+        if release_year_int == 0:
+            release_year_int = _lookup_release_year(track_name, artist_name)
 
         return Song(
             title=track_name,
@@ -177,3 +192,97 @@ def _resized_to_jpeg(image_path: Path) -> bytes | None:
     if result.returncode != 0 or not out_path.is_file():
         return None
     return out_path.read_bytes()
+
+
+def _lookup_release_year(title: str, artist: str) -> int:
+    """Look up a song's original release year in the iTunes catalog, or 0.
+
+    Music reports no year for streamed tracks that are not in the library.
+    The Mac's region store is searched first, since that is the catalog the
+    tracks come from, then the US store.
+    """
+    for country in dict.fromkeys([_store_country(), DEFAULT_STORE_COUNTRY]):
+        year = _catalog_release_year(title, artist, country)
+        if year:
+            return year
+    return 0
+
+
+def _catalog_release_year(title: str, artist: str, country: str) -> int:
+    """Return the original year of a matching song in one store, or 0."""
+    try:
+        response = httpx.get(
+            ITUNES_SEARCH_URL,
+            params={
+                "term": f"{artist} {_base_title(title)}",
+                "entity": "song",
+                "limit": 50,
+                "country": country,
+            },
+            timeout=YEAR_LOOKUP_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        results = response.json().get("results", [])
+    except (httpx.HTTPError, ValueError):
+        return 0
+    years = [
+        int(result["releaseDate"][:4])
+        for result in results
+        if _same_song(result, title, artist)
+        and str(result.get("releaseDate", ""))[:4].isdigit()
+    ]
+    return _original_year(years)
+
+
+def _original_year(years: list[int]) -> int:
+    """Return the earliest year found more than once, else the earliest, else 0.
+
+    A lone earlier year is usually a misdated catalog entry, while the
+    original release tends to be listed on several albums.
+    """
+    counts = Counter(years)
+    repeated = [year for year, count in counts.items() if count > 1]
+    return min(repeated or years, default=0)
+
+
+def _same_song(result: dict[str, str], title: str, artist: str) -> bool:
+    """Return True if a catalog result is a version of the given song."""
+    same_title = _base_title(result.get("trackName", "")) == _base_title(title)
+    shared_artist = _artist_names(result.get("artistName", "")) & _artist_names(artist)
+    return same_title and bool(shared_artist)
+
+
+def _base_title(title: str) -> str:
+    """Return the title without version suffixes like "(Radio Edit)"."""
+    previous = None
+    while previous != title:
+        previous = title
+        title = VERSION_SUFFIX.sub("", title)
+    return title.strip().casefold()
+
+
+def _artist_names(artist: str) -> set[str]:
+    """Return the individual artists credited in an artist string."""
+    return {
+        name.strip().casefold()
+        for name in ARTIST_SEPARATOR.split(artist)
+        if name.strip()
+    }
+
+
+def _store_country() -> str:
+    """Return the Mac's region code, e.g. "DE", or the default store's."""
+    try:
+        result = subprocess.run(  # noqa: S603
+            [DEFAULTS_PATH, "read", "-g", "AppleLocale"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=YEAR_LOOKUP_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return DEFAULT_STORE_COUNTRY
+    region = result.stdout.strip().partition("@")[0].rpartition("_")[2]
+    if len(region) == 2 and region.isalpha():  # noqa: PLR2004
+        return region.upper()
+    return DEFAULT_STORE_COUNTRY

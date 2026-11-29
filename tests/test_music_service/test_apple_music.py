@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import httpx
 import pytest
 
 from track_back.game.game_logic import GameLogic
@@ -59,6 +60,8 @@ class FakeMac:
         playing: bool = True,
     ) -> None:
         self.artwork = artwork
+        self.year = "1965"
+        self.locale = "en_DE"
         self.playing = playing
         self.scripts: list[str] = []
         self.sips_works = sips_works
@@ -68,8 +71,8 @@ class FakeMac:
     def run(
         self, args: list[str], **_kwargs: object
     ) -> subprocess.CompletedProcess[str]:
-        if args[0] == "sips":
-            return self._sips(args)
+        if args[0] != "osascript":
+            return self._command_line_tool(args)
         script = args[2]
         self.scripts.append(script)
         if "artwork" in script:
@@ -78,7 +81,7 @@ class FakeMac:
             if not self.playing:
                 return self._done("No song is currently playing")
             return self._done(
-                "YesterdayTrackBackSeparatorThe BeatlesTrackBackSeparator1965"
+                f"YesterdayTrackBackSeparatorThe BeatlesTrackBackSeparator{self.year}"
             )
         if "player state is playing" in script:
             return self._done(str(self.playing).lower())
@@ -90,6 +93,11 @@ class FakeMac:
             for script in self.scripts
             for line in script.split("\n")
         )
+
+    def _command_line_tool(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        if args[0] == "defaults":
+            return self._done(self.locale)
+        return self._sips(args)
 
     def _export_artwork(self, path: Path) -> subprocess.CompletedProcess[str]:
         if self.export_hangs:
@@ -200,3 +208,163 @@ def test_current_song_while_paused_raises_without_starting_playback(
         adapter.current_song()
 
     assert not mac.started_playback()
+
+
+def _streamed_track_without_year(locale: str = "en_DE") -> FakeMac:
+    mac = FakeMac(artwork=None)
+    mac.year = "0"
+    mac.locale = locale
+    return mac
+
+
+def _catalog_song(title: str, artist: str, year: int) -> dict[str, str]:
+    return {
+        "trackName": title,
+        "artistName": artist,
+        "releaseDate": f"{year}-01-01T08:00:00Z",
+    }
+
+
+def _fake_itunes(
+    monkeypatch: pytest.MonkeyPatch,
+    stores: dict[str, list[dict[str, str]]] | None,
+) -> list[str]:
+    """Replace the iTunes Search API with per-store results.
+
+    stores None makes every request fail. Returns the stores searched.
+    """
+    searched: list[str] = []
+
+    def get(url: str, *, params: dict[str, str], **_kwargs: object) -> httpx.Response:
+        searched.append(params["country"])
+        if stores is None:
+            raise httpx.ConnectError("offline")
+        return httpx.Response(
+            200,
+            json={"results": stores.get(params["country"], [])},
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(httpx, "get", get)
+    return searched
+
+
+def test_year_from_music_is_used_without_catalog_lookup(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searched = _fake_itunes(monkeypatch, {})
+    adapter = fake_mac(FakeMac(artwork=None))
+
+    assert adapter.current_song().release_year == 1965
+    assert searched == []
+
+
+def test_streamed_track_gets_year_of_same_song_by_same_artist(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_itunes(
+        monkeypatch,
+        {
+            "DE": [
+                _catalog_song("Yesterday", "Cover Band", 1960),
+                _catalog_song("Yesterday Once More", "The Beatles", 1961),
+                _catalog_song("Yesterday", "The Beatles", 1965),
+            ]
+        },
+    )
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 1965
+
+
+def test_catalog_versions_and_artist_credits_still_match(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_itunes(
+        monkeypatch,
+        {
+            "DE": [
+                _catalog_song(
+                    "yesterday (Remastered) - Live", "The Beatles & Friends", 1965
+                )
+            ]
+        },
+    )
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 1965
+
+
+def test_lone_misdated_catalog_entry_is_ignored(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_itunes(
+        monkeypatch,
+        {
+            "DE": [
+                _catalog_song("Yesterday (Soundtrack)", "The Beatles", 1950),
+                _catalog_song("Yesterday", "The Beatles", 1965),
+                _catalog_song("Yesterday (Single)", "The Beatles", 1965),
+                _catalog_song("Yesterday (Remastered)", "The Beatles", 2009),
+                _catalog_song("Yesterday (Anthology)", "The Beatles", 2009),
+            ]
+        },
+    )
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 1965
+
+
+def test_regional_store_is_searched_before_us_store(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searched = _fake_itunes(
+        monkeypatch,
+        {
+            "DE": [_catalog_song("Yesterday", "The Beatles", 1965)],
+            "US": [_catalog_song("Yesterday", "The Beatles", 2009)],
+        },
+    )
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 1965
+    assert searched == ["DE"]
+
+
+def test_us_store_is_searched_when_regional_store_lacks_song(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searched = _fake_itunes(
+        monkeypatch, {"US": [_catalog_song("Yesterday", "The Beatles", 1965)]}
+    )
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 1965
+    assert searched == ["DE", "US"]
+
+
+def test_unreadable_region_searches_only_us_store(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    searched = _fake_itunes(monkeypatch, {})
+    adapter = fake_mac(_streamed_track_without_year(locale=""))
+
+    assert adapter.current_song().release_year == 0
+    assert searched == ["US"]
+
+
+def test_failed_catalog_lookup_keeps_year_zero(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_itunes(monkeypatch, None)
+    adapter = fake_mac(_streamed_track_without_year())
+
+    assert adapter.current_song().release_year == 0
