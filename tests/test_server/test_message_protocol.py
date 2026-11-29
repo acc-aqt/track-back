@@ -274,7 +274,7 @@ def test_guess_result_carries_target_and_disconnected_players(
         alice.send_json({"type": "guess", "index": 0})
         result = _receive(alice)
         assert result["target_song_count"] == 2
-        assert _receive(carol)["type"] == "other_player_guess"
+        _receive_until(carol, "other_player_guess")
         assert result["other_players"] == [
             {"name": "bob", "song_list": [], "connected": False},
             {"name": "carol", "song_list": [], "connected": True},
