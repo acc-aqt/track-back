@@ -2,6 +2,7 @@
 // place, the result of a Guess, the Timeline after a Rejoin and the Winner.
 // After a wrong Guess it pauses, and a guess request arriving meanwhile waits.
 
+import * as progress from './progress.js'
 import * as screen from './screen.js'
 import { resolveServerUrl } from './server-client.js'
 
@@ -51,13 +52,8 @@ const buildSongEntry = (song, extraClass = '') => {
   return entry
 }
 
-const showSongCount = count => {
-  document.getElementById('songCount').textContent = `Song count: ${count}`
-}
-
 function showTimeline (list) {
   screen.showScreen('playing')
-  showSongCount(list.length)
   document
     .getElementById('songTimeline')
     .replaceChildren(...list.map(s => buildSongEntry(s)))
@@ -153,11 +149,20 @@ export function createRoundFlow ({ log, sendGuess }) {
     if (over) {
       return
     }
+    // The race stays live while a wrong Guess is still on screen.
+    progress.setAll({
+      target: data.target_song_count,
+      ownCount: (data.song_list || []).length,
+      others: data.other_players
+    })
     if (paused) {
       queuedGuessRequest = data
       return
     }
+    showNewSong(data)
+  }
 
+  function showNewSong (data) {
     showTimeline(data.song_list || [])
 
     const randomCover =
@@ -181,16 +186,23 @@ export function createRoundFlow ({ log, sendGuess }) {
       if (queuedGuessRequest) {
         const data = queuedGuessRequest
         queuedGuessRequest = null
-        guessRequest(data)
+        showNewSong(data)
       }
     }, WRONG_GUESS_DISPLAY_TIME + FADE_DURATION)
   }
 
   function guessResult (data) {
     const list = data.song_list || []
+    progress.setAll({
+      target: data.target_song_count,
+      ownCount: list.length,
+      others: data.other_players
+    })
+    if (data.game_over && data.winner) {
+      progress.setWinner(data.winner)
+    }
     if (data.result === 'correct') {
       log(`✅ Guess was correct: ${data.message}`)
-      showSongCount(list.length)
     } else {
       log(`❌ Guess was wrong: ${data.message}`)
     }
@@ -206,8 +218,14 @@ export function createRoundFlow ({ log, sendGuess }) {
     }
   }
 
-  function rejoin (songList) {
-    showTimeline(songList || [])
+  function rejoin (data) {
+    const list = data.song_list || []
+    showTimeline(list)
+    progress.setAll({
+      target: data.target_song_count,
+      ownCount: list.length,
+      others: data.other_players
+    })
     log('👋🏻 Welcome back! Waiting for the others to guess.')
   }
 
@@ -217,6 +235,10 @@ export function createRoundFlow ({ log, sendGuess }) {
     queuedGuessRequest = null
     dragDrop.setEnabled(false)
     log(`🏁 Game Over! Winner: ${winner}`)
+    progress.setWinner(winner)
+    if (winnerIsYou) {
+      progress.celebrate()
+    }
     screen.showScreen('gameOver')
     document.getElementById('winnerHeader').replaceChildren(
       ...(winnerIsYou

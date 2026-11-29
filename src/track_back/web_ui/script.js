@@ -1,5 +1,6 @@
 import * as hostOptions from './host-options.js'
 import { isValidUsername, usernameMaxLength } from './names.js'
+import * as progress from './progress.js'
 import { createRoundFlow } from './round-flow.js'
 import * as screen from './screen.js'
 import * as server from './server-client.js'
@@ -109,16 +110,23 @@ const serverMessageHandlers = {
   player_joined: data => log(`👋🏻 ${data.message}`),
   player_rejoined: data => {
     if (data.user_name === username) {
-      roundFlow.rejoin(data.song_list)
+      roundFlow.rejoin(data)
     } else {
+      progress.setConnected(data.user_name, true)
       log(`👋🏻 ${data.message}`)
     }
   },
   error: data => log(`🚨 Error: ${data.message}`),
-  other_player_guess: data => log(`🧑🏽‍🎤 ${data.message}`),
+  other_player_guess: data => {
+    progress.setCount(data.player, data.song_count)
+    log(`🧑🏽‍🎤 ${data.message}`)
+  },
   game_over: data =>
     roundFlow.gameOver({ winner: data.winner, winnerIsYou: data.winner === username }),
-  user_disconnected: data => log(`❌ ${data.message}`)
+  user_disconnected: data => {
+    progress.setConnected(data.user_name, false)
+    log(`❌ ${data.message}`)
+  }
 }
 
 function connectWebSocket () {
@@ -189,6 +197,7 @@ async function joinGame () {
 
   log(`✅ Joined game: ${sessionName}`)
   store(USERNAME_KEY, username)
+  progress.setOwnName(username)
   connectWebSocket()
   screen.loadLobbyQr(server.joinQrUrl(sessionName))
   return true
