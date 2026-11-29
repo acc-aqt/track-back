@@ -76,3 +76,29 @@ def test_the_timeline_labels_its_oldest_and_newest_ends(
     expect(page.locator("#songTimeline")).to_be_visible()
     assert pseudo_content(page, "#songTimeline", "::before") == '"⬆ Oldest"'
     assert pseudo_content(page, "#songTimeline", "::after") == '"⬇ Newest"'
+
+
+def test_a_wrong_guess_row_shows_the_songs_real_release_year(
+    page: Page, base_url: str
+) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+    send(socket, your_turn([OLD_SONG, NEW_SONG]))
+
+    send(
+        socket,
+        {
+            "type": "guess_result",
+            "result": "wrong",
+            "message": "Guess done.",
+            "last_song": WRONG_SONG,
+            "last_index": "0",
+            "song_list": [OLD_SONG, NEW_SONG],
+            "other_players": [],
+            "game_over": False,
+            "winner": "",
+            "target_song_count": 10,
+        },
+    )
+
+    wrong_row = page.locator("#songTimeline .song-entry", has_text="Wrong Song")
+    expect(wrong_row.locator(".year-badge")).to_have_text("1987")
