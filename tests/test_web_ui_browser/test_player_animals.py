@@ -118,7 +118,9 @@ def test_own_notifications_have_no_animal(page: Page, base_url: str) -> None:
 
     send(socket, {"type": "welcome", "message": "Welcome alice, you're connected."})
     send(socket, {"type": "error", "message": "Game not running."})
+    send(socket, {"type": "game_over", "winner": "alice", "message": "alice has won!"})
 
+    expect(notification(page, "Winner: alice")).to_have_text(re.compile(r"^🏁"))
     expect(notification(page, "Welcome alice")).to_have_text(
         re.compile(r"^👋🏻 Welcome alice")
     )

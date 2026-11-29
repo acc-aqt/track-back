@@ -285,7 +285,7 @@ export function createRoundFlow ({ log, sendGuess }) {
     clearTimeout(pauseTimer)
     queuedGuessRequest = null
     dragDrop.setEnabled(false)
-    log(`🏁 Game Over! Winner: ${winner}`, winner)
+    log(`🏁 Game Over! Winner: ${winner}`, winnerIsYou ? undefined : winner)
     progress.setWinner(winner)
     if (winnerIsYou) {
       celebrate()
