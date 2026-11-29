@@ -637,19 +637,6 @@ body.in-game #songTimeline {
   white-space: nowrap;
 }
 
-.log-unread {
-  padding: 0.1rem 0.4rem;
-  border-radius: 999px;
-  background: var(--text-dark);
-  color: var(--white);
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.log-unread[hidden] {
-  display: none;
-}
-
 .log-newest {
   flex: 1;
   min-width: 0;

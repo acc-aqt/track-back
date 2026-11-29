@@ -75,18 +75,11 @@ function askUsernameThenJoin (session) {
 }
 
 // Closed Notifications show the newest line in their summary; opened, they
-// show every line and count nothing as unread.
-let unread = 0
+// show every line.
 
 const logBox = () => document.getElementById('log')
 const logLines = () => document.getElementById('logLines')
 const logNewest = () => document.getElementById('logNewest')
-
-function showUnread () {
-  const badge = document.getElementById('logUnread')
-  badge.hidden = unread === 0
-  badge.textContent = unread ? `${unread} unread` : ''
-}
 
 function scrollLogToEnd () {
   logLines().scrollTop = logLines().scrollHeight
@@ -118,15 +111,11 @@ function addLogLine (line) {
   }
   logLines().append(...logNewest().children)
   logNewest().replaceChildren(line)
-  unread += 1
-  showUnread()
 }
 
 function toggleLog () {
   placeNewestLine()
   if (logBox().open) {
-    unread = 0
-    showUnread()
     scrollLogToEnd()
   }
 }
