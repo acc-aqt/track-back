@@ -58,3 +58,21 @@ def test_the_new_song_shows_a_question_mark_badge(page: Page, base_url: str) -> 
     send(socket, your_turn([OLD_SONG]))
 
     expect(page.locator("#new-song .year-badge")).to_have_text("?")
+
+
+def pseudo_content(page: Page, selector: str, pseudo: str) -> str:
+    return page.eval_on_selector(
+        selector, f"el => getComputedStyle(el, '{pseudo}').content"
+    )
+
+
+def test_the_timeline_labels_its_oldest_and_newest_ends(
+    page: Page, base_url: str
+) -> None:
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(socket, your_turn([]))
+
+    expect(page.locator("#songTimeline")).to_be_visible()
+    assert pseudo_content(page, "#songTimeline", "::before") == '"⬆ Oldest"'
+    assert pseudo_content(page, "#songTimeline", "::after") == '"⬇ Newest"'
