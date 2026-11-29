@@ -684,7 +684,10 @@ body.in-game #songTimeline {
 
 
 .wrong-guess {
+  --badge-overhang: 12px;
   position: relative;
+  margin-top: calc(var(--badge-overhang) + 2px);
+  scroll-margin-top: calc(var(--badge-overhang) + 2px);
   border: 1px solid var(--border);
   padding-top: 16px;
   background-color: var(--danger);
@@ -693,7 +696,7 @@ body.in-game #songTimeline {
 .wrong-guess::before {
   content: "❌ Wrong Guess";
   position: absolute;
-  top: -12px;
+  top: calc(-1 * var(--badge-overhang));
   left: -4px;
   background-color: var(--wrong-guess-badge);
   color: var(--white);

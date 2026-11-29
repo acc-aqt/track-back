@@ -280,3 +280,57 @@ def test_the_race_can_be_collapsed(page: Page, base_url: str) -> None:
     page.get_by_text("Race", exact=True).click()
 
     expect(race(page)).to_be_hidden()
+
+
+def wrong_guess_badge_top(page: Page) -> float:
+    return float(
+        page.locator(".wrong-guess").evaluate(
+            "el => el.getBoundingClientRect().top"
+            " + parseFloat(getComputedStyle(el, '::before').top)"
+        )
+    )
+
+
+def oldest_label_bottom(page: Page) -> float:
+    return float(
+        timeline(page).evaluate(
+            """el => {
+                const label = getComputedStyle(el, '::before')
+                return el.getBoundingClientRect().top + el.clientTop
+                    + parseFloat(getComputedStyle(el).paddingTop)
+                    + parseFloat(label.height) - el.scrollTop
+            }"""
+        )
+    )
+
+
+def timeline_inner_top(page: Page) -> float:
+    return float(
+        timeline(page).evaluate("el => el.getBoundingClientRect().top + el.clientTop")
+    )
+
+
+def test_a_wrong_guess_scrolled_up_to_shows_its_whole_badge(
+    page: Page, base_url: str
+) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    socket = play_a_round_on_a_phone(page, base_url)
+    scroll_the_timeline(page, 5000)
+    expect(timeline(page).get_by_text("Song 15")).to_be_in_viewport()
+
+    send(socket, guess_result("wrong", timeline_songs(15), index=3))
+
+    expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
+    assert wrong_guess_badge_top(page) >= timeline_inner_top(page)
+
+
+def test_a_wrong_guess_in_the_first_gap_leaves_the_oldest_label_uncovered(
+    page: Page, base_url: str
+) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    socket = play_a_round_on_a_phone(page, base_url)
+
+    send(socket, guess_result("wrong", timeline_songs(15), index=0))
+
+    expect(timeline(page).get_by_text("Landed Song")).to_be_in_viewport()
+    assert wrong_guess_badge_top(page) >= oldest_label_bottom(page)
