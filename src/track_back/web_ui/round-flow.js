@@ -52,6 +52,13 @@ const buildSongEntry = (song, extraClass = '') => {
   return entry
 }
 
+const showProgress = data =>
+  progress.setAll({
+    target: data.target_song_count,
+    ownCount: (data.song_list || []).length,
+    others: data.other_players
+  })
+
 function showTimeline (list) {
   screen.showScreen('playing')
   document
@@ -150,11 +157,7 @@ export function createRoundFlow ({ log, sendGuess }) {
       return
     }
     // The race stays live while a wrong Guess is still on screen.
-    progress.setAll({
-      target: data.target_song_count,
-      ownCount: (data.song_list || []).length,
-      others: data.other_players
-    })
+    showProgress(data)
     if (paused) {
       queuedGuessRequest = data
       return
@@ -193,11 +196,7 @@ export function createRoundFlow ({ log, sendGuess }) {
 
   function guessResult (data) {
     const list = data.song_list || []
-    progress.setAll({
-      target: data.target_song_count,
-      ownCount: list.length,
-      others: data.other_players
-    })
+    showProgress(data)
     if (data.game_over && data.winner) {
       progress.setWinner(data.winner)
     }
@@ -219,13 +218,8 @@ export function createRoundFlow ({ log, sendGuess }) {
   }
 
   function rejoin (data) {
-    const list = data.song_list || []
-    showTimeline(list)
-    progress.setAll({
-      target: data.target_song_count,
-      ownCount: list.length,
-      others: data.other_players
-    })
+    showTimeline(data.song_list || [])
+    showProgress(data)
     log('👋🏻 Welcome back! Waiting for the others to guess.')
   }
 
