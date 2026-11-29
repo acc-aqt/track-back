@@ -57,23 +57,17 @@ class GameLogic:
 
     def check_guess(self, username: str, insert_index: int) -> GuessRejected | None:
         """Return why the game won't accept this Guess, or None if it would."""
-        if not self.running:
-            return GuessRejected("Game not running.")
-        if self.round_tracker.has_guessed(username):
-            return GuessRejected(f"{username} has already guessed this song.")
-        player = self.get_player(username)
-        if player is None or not 0 <= insert_index <= len(player.timeline):
-            return GuessRejected(f"Invalid position {insert_index}.")
-        return None
+        guessing = self._guessing_player(username, insert_index)
+        return guessing if isinstance(guessing, GuessRejected) else None
 
     def handle_guess(
         self, username: str, insert_index: int, song: Song
     ) -> GuessResult | GuessRejected:
         """Judge a player's Guess of the Round's Song."""
-        if rejection := self.check_guess(username, insert_index):
-            return rejection
+        player = self._guessing_player(username, insert_index)
+        if isinstance(player, GuessRejected):
+            return player
 
-        player = next(player for player in self.players if player.name == username)
         correct = self.verify_choice(player.timeline, insert_index, song)
         if correct:
             player.add_to_timeline(insert_index, song)
@@ -98,6 +92,18 @@ class GameLogic:
             other_players,
             round_complete=round_complete,
         )
+
+    def _guessing_player(
+        self, username: str, insert_index: int
+    ) -> Player | GuessRejected:
+        if not self.running:
+            return GuessRejected("Game not running.")
+        if self.round_tracker.has_guessed(username):
+            return GuessRejected(f"{username} has already guessed this song.")
+        player = self.get_player(username)
+        if player is None or not 0 <= insert_index <= len(player.timeline):
+            return GuessRejected(f"Invalid position {insert_index}.")
+        return player
 
     def player_disconnected(self, username: str) -> bool:
         """Stop waiting for a departed player; return True if the round advanced."""
