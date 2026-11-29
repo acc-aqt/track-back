@@ -11,6 +11,7 @@ SONG = {"title": "Song", "artist": "Artist", "release_year": 1999}
 def screen_sections(page: Page) -> dict[str, list[Locator]]:
     return {
         "setup": [
+            page.get_by_label("Username"),
             page.get_by_role("button", name="Host a Game"),
             page.get_by_role("button", name="Join a Game"),
         ],

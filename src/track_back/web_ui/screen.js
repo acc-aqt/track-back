@@ -3,6 +3,7 @@
 // One screen shows at a time: setup, Lobby, playing or game over.
 
 const SECTIONS = [
+  'controls',
   'controls-new-or-join',
   'joinGameConfigBox',
   'controls-waiting-for-start',
@@ -25,6 +26,7 @@ const visibleSections = (screen, { hostAndJoin, sessionChoice, isHost, newSong }
   switch (screen) {
     case 'setup':
       return [
+        'controls',
         hostAndJoin && 'controls-new-or-join',
         sessionChoice && 'joinGameConfigBox'
       ]
