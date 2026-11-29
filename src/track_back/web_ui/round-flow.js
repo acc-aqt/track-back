@@ -25,13 +25,16 @@ const coverSrc = song => {
   return url ? resolveServerUrl(url) : FALLBACK_COVER
 }
 
+const yearBadge = year => {
+  const badge = document.createElement('span')
+  badge.className = 'year-badge'
+  badge.textContent = year
+  return badge
+}
+
 const buildSongEntry = (song, extraClass = '') => {
   const entry = document.createElement('div')
   entry.className = extraClass ? `song-entry ${extraClass}` : 'song-entry'
-
-  const badge = document.createElement('span')
-  badge.className = 'year-badge'
-  badge.textContent = song.release_year
 
   const cover = document.createElement('img')
   cover.className = 'song-cover'
@@ -52,7 +55,27 @@ const buildSongEntry = (song, extraClass = '') => {
     `by ${song.artist}`
   )
 
-  entry.append(badge, cover, details)
+  entry.append(yearBadge(song.release_year), cover, details)
+  return entry
+}
+
+const buildNewSongEntry = () => {
+  const entry = document.createElement('div')
+  entry.className = 'song-entry highlight'
+  entry.id = 'new-song'
+
+  const cover = document.createElement('img')
+  cover.className = 'song-cover'
+  cover.alt = 'cover'
+  cover.src = DUMMY_COVERS[Math.floor(Math.random() * DUMMY_COVERS.length)]
+
+  const details = document.createElement('div')
+  details.className = 'song-details'
+  const hint = document.createElement('strong')
+  hint.textContent = 'Drag the song to the right place in the timeline.'
+  details.append(hint)
+
+  entry.append(yearBadge('?'), cover, details)
   return entry
 }
 
@@ -214,17 +237,7 @@ export function createRoundFlow ({ log, sendGuess }) {
   function showNewSong (data) {
     showTimeline(data.song_list || [])
 
-    const randomCover =
-      DUMMY_COVERS[Math.floor(Math.random() * DUMMY_COVERS.length)]
-    document.getElementById('newSongContainer').innerHTML = `
-    <div class="song-entry highlight" id="new-song">
-      <span class="year-badge">?</span>
-      <img src="${randomCover}" alt="cover" class="song-cover" />
-      <div class="song-details">
-        <strong>Drag the song to the right place in the timeline.</strong>
-      </div>
-    </div>
-  `
+    document.getElementById('newSongContainer').replaceChildren(buildNewSongEntry())
     screen.showScreen('playing', { newSong: true })
     dragDrop.setEnabled(true)
   }
