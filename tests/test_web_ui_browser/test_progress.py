@@ -276,3 +276,33 @@ def test_the_own_winning_guess_fills_the_bar_and_shows_the_trophy(
 
     expect(page.get_by_role("progressbar")).to_have_attribute("aria-valuenow", "4")
     expect(race_row(page, "alice")).to_contain_text("🏆")
+
+
+def test_the_progress_does_not_pulse_when_reduced_motion_is_requested(
+    page: Page, base_url: str
+) -> None:
+    page.emulate_media(reduced_motion="reduce")
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(socket, your_turn(own_count=3, target=4))
+
+    expect(progress_section(page)).to_contain_text("One more song to win!")
+    expect(page.get_by_role("progressbar")).to_have_css("animation-name", "none")
+
+
+def test_the_progress_fits_a_narrow_phone_screen(page: Page, base_url: str) -> None:
+    page.set_viewport_size({"width": 320, "height": 640})
+    socket = host_a_game_with_a_fake_socket(page, base_url)
+
+    send(
+        socket,
+        your_turn(
+            own_count=7,
+            target=10,
+            others={"a-very-long-username-indeed": 10, "bob": 0},
+        ),
+    )
+
+    expect(race_rows(page)).to_have_count(3)
+    page_width = page.evaluate("document.documentElement.scrollWidth")
+    assert page_width <= 320
