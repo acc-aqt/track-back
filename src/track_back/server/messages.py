@@ -114,6 +114,7 @@ def other_player_guess_message(result: GuessResult) -> dict[str, Any]:
         "player": username,
         "result": outcome,
         "message": f"{username} made a guess. Guess was {outcome}.",
+        "song_count": len(result.player.timeline),
     }
 
 
