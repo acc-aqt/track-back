@@ -85,9 +85,7 @@ def guess_request_message(
     }
 
 
-def guess_result_message(
-    result: GuessResult, target_song_count: int
-) -> dict[str, Any]:
+def guess_result_message(result: GuessResult, target_song_count: int) -> dict[str, Any]:
     """Build the message telling the guessing player how their Guess went."""
     winner = result.winner.name if result.winner else ""
     return {
