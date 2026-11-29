@@ -59,6 +59,35 @@ const showProgress = data =>
     others: data.other_players
   })
 
+const CONFETTI_PIECES = 80
+const CONFETTI_TIME = 4000
+const CONFETTI_COLORS = [
+  'var(--rainbow-pink)', 'var(--rainbow-orange)', 'var(--rainbow-yellow)',
+  'var(--rainbow-teal)', 'var(--rainbow-blue)', 'var(--rainbow-purple)'
+]
+
+function celebrate () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return
+  }
+  const confetti = document.createElement('div')
+  confetti.className = 'confetti'
+  confetti.setAttribute('aria-hidden', 'true')
+  for (let i = 0; i < CONFETTI_PIECES; i++) {
+    const piece = document.createElement('span')
+    piece.className = 'confetti-piece'
+    piece.style.left = `${Math.random() * 100}%`
+    piece.style.backgroundColor = CONFETTI_COLORS[i % CONFETTI_COLORS.length]
+    piece.style.animationDelay = `${Math.random() * 0.8}s`
+    piece.style.animationDuration = `${2 + Math.random() * 1.5}s`
+    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 40}vw`)
+    piece.style.setProperty('--spin', `${Math.round(Math.random() * 1080)}deg`)
+    confetti.append(piece)
+  }
+  document.body.append(confetti)
+  setTimeout(() => confetti.remove(), CONFETTI_TIME)
+}
+
 function showTimeline (list) {
   screen.showScreen('playing')
   document
@@ -231,7 +260,7 @@ export function createRoundFlow ({ log, sendGuess }) {
     log(`🏁 Game Over! Winner: ${winner}`)
     progress.setWinner(winner)
     if (winnerIsYou) {
-      progress.celebrate()
+      celebrate()
     }
     screen.showScreen('gameOver')
     document.getElementById('winnerHeader').replaceChildren(

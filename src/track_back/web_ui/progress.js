@@ -171,26 +171,3 @@ export function setWinner (name) {
   setPlayer(name, { count: Math.max(countOf(name), state.target ?? 0) })
   render()
 }
-
-const CONFETTI_PIECES = 80
-const CONFETTI_TIME = 4000
-
-export function celebrate () {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    return
-  }
-  const confetti = element('div', 'confetti')
-  confetti.setAttribute('aria-hidden', 'true')
-  for (let i = 0; i < CONFETTI_PIECES; i++) {
-    const piece = element('span', 'confetti-piece')
-    piece.style.left = `${Math.random() * 100}%`
-    piece.style.backgroundColor = COLORS[i % COLORS.length]
-    piece.style.animationDelay = `${Math.random() * 0.8}s`
-    piece.style.animationDuration = `${2 + Math.random() * 1.5}s`
-    piece.style.setProperty('--drift', `${(Math.random() - 0.5) * 40}vw`)
-    piece.style.setProperty('--spin', `${Math.round(Math.random() * 1080)}deg`)
-    confetti.append(piece)
-  }
-  document.body.append(confetti)
-  setTimeout(() => confetti.remove(), CONFETTI_TIME)
-}
