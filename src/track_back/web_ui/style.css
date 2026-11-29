@@ -412,7 +412,7 @@ body {
 .race-row {
   --runner-size: 20px;
   display: grid;
-  grid-template-columns: minmax(3rem, 6.5rem) 1fr auto 2.5rem;
+  grid-template-columns: minmax(3rem, 6.5rem) 1fr auto;
   align-items: center;
   gap: 0.4rem;
   height: 24px;
@@ -463,12 +463,6 @@ body {
 .race-goal {
   font-size: 1rem;
   line-height: 1;
-}
-
-.race-count {
-  font-size: 0.7rem;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .confetti {

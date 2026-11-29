@@ -101,12 +101,7 @@ function buildRaceRow (player) {
     ? element('span', 'race-goal winner', '🏆')
     : decoration('race-goal', '🏁')
 
-  row.append(
-    name,
-    lane,
-    goal,
-    element('span', 'race-count', `${player.count}/${state.target}`)
-  )
+  row.append(name, lane, goal)
   return row
 }
 

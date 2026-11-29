@@ -168,7 +168,6 @@ def test_a_runner_moves_when_another_player_guesses_correctly(
         },
     )
 
-    expect(race_row(page, "bob")).to_contain_text("3/4")
     expect_race_order(page, "bob", "alice")
 
 
@@ -180,9 +179,11 @@ def test_the_race_stays_live_while_a_wrong_guess_is_shown(
     send(socket, guess_result("wrong", own_count=2, target=4, others={"bob": 1}))
     expect(page.get_by_text("Guess was wrong")).to_be_visible()
 
-    send(socket, your_turn(own_count=2, target=4, others={"bob": 2}))
+    send(socket, your_turn(own_count=2, target=4, others={"bob": 3}))
 
-    expect(race_row(page, "bob")).to_contain_text("2/4", timeout=1000)
+    expect(race_rows(page)).to_have_text(
+        [re.compile("bob"), re.compile("alice")], timeout=1000
+    )
 
 
 def test_a_disconnected_player_sleeps_until_they_rejoin(
