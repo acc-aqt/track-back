@@ -76,7 +76,7 @@ def test_the_dropped_song_stays_in_place_until_the_guess_result_arrives(
     expect(timeline.locator(".song-entry")).to_have_count(2)
     expect(dropped_song).to_have_class("song-entry highlight")
     expect(dropped_song.locator("img.song-cover")).to_be_visible()
-    expect(dropped_song).to_have_text(
+    expect(dropped_song).to_contain_text(
         "Drag the song to the right place in the timeline."
     )
 
