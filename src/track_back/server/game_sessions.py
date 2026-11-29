@@ -156,14 +156,17 @@ class GameSession:
 
     def disconnect(self, username: str) -> list[OutgoingMessage]:
         """Drop a Player from the Lobby, or mark them a Disconnected Player."""
-        outgoing = [to_everyone(player_disconnected_message(username))]
         if not self.is_running and not self.is_over:
             self.players = [p for p in self.players if p.name != username]
-            return outgoing
+            return [self._disconnected_announcement(username)]
+        outgoing = [self._disconnected_announcement(username)]
         if self.game_logic.player_disconnected(username):
             self.round_song.start_next_round()
             outgoing.extend(self._guess_requests(NEW_ROUND_TEXT))
         return outgoing
+
+    def _disconnected_announcement(self, username: str) -> OutgoingMessage:
+        return to_everyone(player_disconnected_message(username, self._player_names()))
 
     def _check_not_over(self) -> None:
         if self.game_logic.winner is not None:

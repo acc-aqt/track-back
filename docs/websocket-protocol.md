@@ -153,6 +153,7 @@ Broadcast to every connected player when someone calls `POST /join` on a game th
 | --- | --- | --- |
 | `user_name` | string | The new player. |
 | `message` | string | `<user_name> joined the game! There are now <n> players: <names>.` |
+| `player_names` | list of string | The names of the Game Session's players in join order, the new player included. |
 
 ### `player_rejoined`
 
@@ -174,6 +175,7 @@ Broadcast to every connected player when a player's socket closes.
 | --- | --- | --- |
 | `message` | string | `<username> disconnected. <username> can try to re-join the game.` |
 | `user_name` | string | The player whose socket closed. |
+| `player_names` | list of string | The names of the Game Session's players in join order. In the lobby, the player who left is no longer listed. In a running game, every player is listed, Disconnected Players included, because they keep their place. |
 
 ### `game_over`
 
