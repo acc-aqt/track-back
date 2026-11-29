@@ -20,6 +20,19 @@ def test_notifications_say_nothing_yet_until_the_first_message(
     expect(page.get_by_text("No notifications yet")).to_have_count(0)
 
 
+def test_notifications_opened_before_the_first_message_stop_saying_nothing_yet(
+    page: Page, base_url: str
+) -> None:
+    page.goto(base_url)
+    open_notifications(page)
+
+    page.get_by_label("Username").fill("alice")
+    page.get_by_role("button", name="Host a").click()
+
+    expect(page.get_by_text("Joined game: Game-by-alice")).to_be_visible()
+    expect(page.get_by_text("No notifications yet")).to_have_count(0)
+
+
 def test_notifications_start_collapsed_showing_the_newest_and_an_unread_count(
     page: Page, base_url: str
 ) -> None:

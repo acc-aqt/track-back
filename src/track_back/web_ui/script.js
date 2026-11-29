@@ -110,6 +110,8 @@ function placeNewestLine () {
 function addLogLine (line) {
   placeNewestLine()
   if (logBox().open) {
+    // Clears the "No notifications yet" placeholder.
+    logNewest().replaceChildren()
     logLines().append(line)
     scrollLogToEnd()
     return
