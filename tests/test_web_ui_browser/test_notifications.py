@@ -7,30 +7,18 @@ def open_notifications(page: Page) -> None:
     page.get_by_text("📬 Notifications", exact=True).click()
 
 
-def test_notifications_say_nothing_yet_until_the_first_message(
+def test_notifications_stay_out_of_sight_until_the_first_message(
     page: Page, base_url: str
 ) -> None:
     page.goto(base_url)
-    expect(page.get_by_text("No notifications yet")).to_be_visible()
+    notifications = page.get_by_text("📬 Notifications", exact=True)
+    expect(notifications).to_be_hidden()
 
     page.get_by_label("Username").fill("alice")
     page.get_by_role("button", name="Host a").click()
 
+    expect(notifications).to_be_visible()
     expect(page.locator("#log")).to_contain_text("Joined game: Game-by-alice")
-    expect(page.get_by_text("No notifications yet")).to_have_count(0)
-
-
-def test_notifications_opened_before_the_first_message_stop_saying_nothing_yet(
-    page: Page, base_url: str
-) -> None:
-    page.goto(base_url)
-    open_notifications(page)
-
-    page.get_by_label("Username").fill("alice")
-    page.get_by_role("button", name="Host a").click()
-
-    expect(page.get_by_text("Joined game: Game-by-alice")).to_be_visible()
-    expect(page.get_by_text("No notifications yet")).to_have_count(0)
 
 
 def test_notifications_start_collapsed_showing_only_the_newest(
