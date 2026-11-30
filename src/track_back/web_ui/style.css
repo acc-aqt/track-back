@@ -282,7 +282,7 @@ body.in-game #game > * {
 
 body.in-game h1 {
   margin: 0 0 0.5rem;
-  font-size: 0.75rem;
+  font-size: 1rem;
 }
 
 body.in-game #game {
@@ -493,6 +493,14 @@ body.in-game #songTimeline {
   50% { transform: scale(1.05); }
 }
 
+/* Phones, also in landscape, give the whole row to the bar. */
+@media (max-width: 600px), (max-height: 500px) {
+  .progress-count,
+  .progress-milestone {
+    display: none;
+  }
+}
+
 .race {
   --race-row-height: 24px;
   --race-gap: 4px;
@@ -635,31 +643,6 @@ body.in-game #songTimeline {
 
 .log-title {
   white-space: nowrap;
-}
-
-.log-unread {
-  padding: 0.1rem 0.4rem;
-  border-radius: 999px;
-  background: var(--text-dark);
-  color: var(--white);
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.log-unread[hidden] {
-  display: none;
-}
-
-.log-newest {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.log-newest > div {
-  display: inline;
 }
 
 .log-lines {

@@ -106,8 +106,13 @@ export const startSession = sessionName =>
 // Opens the WebSocket for a Game Session and Username, and keeps it open:
 // a keepalive ping, reconnecting with linear backoff, and reconnecting when
 // the device comes back online. `onNotice` gets readable connection news,
-// `onMessage` each server message. Returns { send }.
-export function connect (sessionName, username, { onOpen, onMessage, onNotice }) {
+// `onError` the news a Player has to act on, `onMessage` each server message.
+// Returns { send }.
+export function connect (
+  sessionName,
+  username,
+  { onOpen, onMessage, onNotice, onError }
+) {
   const url = new URL(serverUrl(), window.location.href)
   const wsProtocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${wsProtocol}//${url.host}/ws/${encodeURIComponent(
@@ -152,7 +157,7 @@ export function connect (sessionName, username, { onOpen, onMessage, onNotice })
         onMessage(JSON.parse(event.data))
       } catch (e) {
         console.error('❌ Error parsing WebSocket message:', e)
-        onNotice('❌ Received invalid data from server.')
+        onError('❌ Received invalid data from server.')
       }
     }
 
@@ -166,7 +171,7 @@ export function connect (sessionName, username, { onOpen, onMessage, onNotice })
           open()
         }, RECONNECT_BACKOFF * reconnectAttempts)
       } else {
-        onNotice('❌ Max reconnect attempts reached. Please reload the page.')
+        onError('❌ Max reconnect attempts reached. Please reload the page.')
       }
     }
   }

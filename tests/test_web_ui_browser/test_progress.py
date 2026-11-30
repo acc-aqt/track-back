@@ -65,7 +65,7 @@ def test_a_correct_guess_moves_the_bar_and_a_wrong_guess_keeps_it(
     expect(bar).to_have_attribute("aria-valuenow", "2")
 
     send(socket, guess_result("wrong", own_count=2, target=4))
-    expect(page.get_by_text("Guess was wrong")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Guess was wrong")
     expect(page.get_by_text("2 / 4")).to_be_visible()
     expect(bar).to_have_attribute("aria-valuenow", "2")
 
@@ -147,7 +147,7 @@ def test_the_race_stays_live_while_a_wrong_guess_is_shown(
     socket = host_a_game_with_a_fake_socket(page, base_url)
     send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 1}))
     send(socket, guess_result("wrong", own_count=2, target=4, others={"bob": 1}))
-    expect(page.get_by_text("Guess was wrong")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Guess was wrong")
 
     send(socket, your_turn(songs(2), target_song_count=4, others={"bob": 3}))
 
@@ -186,7 +186,7 @@ def test_a_disconnected_player_sleeps_until_they_rejoin(
             ],
         },
     )
-    expect(page.get_by_text("bob re-joined the game!")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("bob re-joined the game!")
     expect(race_row(page, "bob")).not_to_contain_text("💤")
 
 
