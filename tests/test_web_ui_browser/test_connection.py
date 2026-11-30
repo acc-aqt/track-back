@@ -17,7 +17,7 @@ def test_coming_back_online_while_a_reconnect_waits_opens_one_socket(
 ) -> None:
     sockets = host_a_game_with_fake_sockets(page, base_url)
     sockets[0].close()
-    expect(page.get_by_text("Attempting to reconnect")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Attempting to reconnect")
 
     page.evaluate("window.dispatchEvent(new Event('online'))")
     page.wait_for_timeout(FIRST_RECONNECT_MS)
@@ -34,7 +34,7 @@ def test_a_guess_made_while_disconnected_can_be_made_again(
     new_song = page.get_by_text(new_song_text)
     expect(new_song).to_be_visible()
     sockets[0].close()
-    expect(page.get_by_text("Attempting to reconnect")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Attempting to reconnect")
 
     new_song.drag_to(page.locator("#songTimeline"))
 

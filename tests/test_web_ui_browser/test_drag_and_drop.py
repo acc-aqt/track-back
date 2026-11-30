@@ -49,7 +49,7 @@ def test_a_song_can_be_placed_without_internet_access(
 
     place_the_new_song(page)
 
-    expect(page.get_by_text(GUESS_RESULT)).to_be_visible()
+    expect(page.locator("#log")).to_contain_text(GUESS_RESULT)
 
 
 def test_each_round_sends_exactly_one_guess(page: Page, base_url: str) -> None:

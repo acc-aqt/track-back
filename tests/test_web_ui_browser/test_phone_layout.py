@@ -392,3 +392,14 @@ def test_a_guess_result_on_a_short_screen_scrolls_the_timeline_but_not_the_page(
     page.wait_for_timeout(MESSAGE_ARRIVAL_MS)
     assert timeline_scroll_position(page) > 0
     assert page.evaluate("window.scrollY") == 0
+
+
+def test_an_error_during_a_round_opens_notifications_and_keeps_the_page_fitting(
+    page: Page, base_url: str
+) -> None:
+    socket = play_a_round_on_a_phone(page, base_url)
+
+    send(socket, {"type": "error", "message": "Game not running."})
+
+    expect(page.get_by_text("Game not running.")).to_be_visible()
+    assert page_scroll_room(page) == 0

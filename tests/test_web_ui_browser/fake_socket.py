@@ -20,7 +20,7 @@ def host_a_game_with_fake_sockets(page: Page, base_url: str) -> list[WebSocketRo
     page.goto(base_url)
     page.get_by_label("Username").fill("alice")
     page.get_by_role("button", name="Host a Game").click()
-    expect(page.get_by_text("Connected to game session.")).to_be_visible()
+    expect(page.locator("#log")).to_contain_text("Connected to game session.")
     return sockets
 
 

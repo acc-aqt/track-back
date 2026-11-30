@@ -158,7 +158,7 @@ function showTimeline (list) {
 // Created once; enabled for each Round until its Guess is sent. A Guess that
 // could not be sent, or that the server answered with an error, puts the new
 // Song back so the Player can guess again.
-function createDragDrop (sendGuess, log) {
+function createDragDrop (sendGuess, logError) {
   const timeline = document.getElementById('songTimeline')
   const newSongContainer = document.getElementById('newSongContainer')
   let sentSong = null
@@ -184,7 +184,7 @@ function createDragDrop (sendGuess, log) {
             sentSong = evt.item
           } else {
             putBack(evt.item)
-            log('❌ Not connected to the server. Place the Song again once reconnected.')
+            logError('❌ Not connected to the server. Place the Song again once reconnected.')
           }
         }
       },
@@ -248,8 +248,8 @@ function showWrongGuess (data) {
 
 // `sendGuess(index)` sends the Player's Guess to the server and returns
 // whether it could be sent.
-export function createRoundFlow ({ log, sendGuess }) {
-  const dragDrop = createDragDrop(sendGuess, log)
+export function createRoundFlow ({ log, logError, sendGuess }) {
+  const dragDrop = createDragDrop(sendGuess, logError)
   let paused = false
   let queuedGuessRequest = null
   let pauseTimer = null

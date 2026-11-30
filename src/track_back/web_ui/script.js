@@ -74,52 +74,26 @@ function askUsernameThenJoin (session) {
   document.getElementById('username').focus()
 }
 
-// Closed Notifications show the newest line in their summary; opened, they
-// show every line.
-
 const logBox = () => document.getElementById('log')
 const logLines = () => document.getElementById('logLines')
-const logNewest = () => document.getElementById('logNewest')
 
 function scrollLogToEnd () {
   logLines().scrollTop = logLines().scrollHeight
 }
 
-// The toggle event comes after the click, so a line may arrive in between.
-function placeNewestLine () {
-  if (logBox().open) {
-    const newest = logNewest().firstElementChild
-    if (newest) {
-      logLines().append(newest)
-    }
-  } else if (!logNewest().firstElementChild) {
-    const newest = logLines().lastElementChild
-    if (newest) {
-      logNewest().replaceChildren(newest)
-    }
-  }
-}
-
 function addLogLine (line) {
   logBox().hidden = false
-  placeNewestLine()
-  if (logBox().open) {
-    logLines().append(line)
-    scrollLogToEnd()
-    return
-  }
-  logLines().append(...logNewest().children)
-  logNewest().replaceChildren(line)
-}
-
-function toggleLog () {
-  placeNewestLine()
+  logLines().append(line)
   if (logBox().open) {
     scrollLogToEnd()
   }
 }
 
-logBox().addEventListener('toggle', toggleLog)
+logBox().addEventListener('toggle', () => {
+  if (logBox().open) {
+    scrollLogToEnd()
+  }
+})
 
 // A line about another Player starts with that Player's chip.
 const log = (msg, player) => {
@@ -129,6 +103,12 @@ const log = (msg, player) => {
   }
   line.append(msg)
   addLogLine(line)
+}
+
+// Closed Notifications show only their title, so an error opens them.
+const logError = msg => {
+  log(msg)
+  logBox().open = true
 }
 
 const showLobbyPlayers = names =>
@@ -151,6 +131,7 @@ const readUsername = () => {
 
 const roundFlow = createRoundFlow({
   log,
+  logError,
   sendGuess: index => connection.send({ type: 'guess', index })
 })
 
@@ -171,7 +152,7 @@ const serverMessageHandlers = {
     }
   },
   error: data => {
-    log(`🚨 Error: ${data.message}`)
+    logError(`🚨 Error: ${data.message}`)
     roundFlow.guessFailed()
   },
   other_player_guess: data => {
@@ -190,7 +171,8 @@ const serverMessageHandlers = {
 function connectWebSocket () {
   connection = server.connect(sessionName, username, {
     onMessage: handleServerMessage,
-    onNotice: log
+    onNotice: log,
+    onError: logError
   })
 }
 
@@ -205,7 +187,7 @@ function handleServerMessage (data) {
 async function fetchJoinableSessions () {
   const { data, error } = await server.listSessions()
   if (error) {
-    log(`❌ Failed to fetch game sessions: ${error}`)
+    logError(`❌ Failed to fetch game sessions: ${error}`)
     return null
   }
   return data
@@ -249,7 +231,7 @@ async function joinGame () {
   }
   const { error } = await server.joinSession(sessionName, username)
   if (error) {
-    log(`❌ Failed to join game: ${error}`)
+    logError(`❌ Failed to join game: ${error}`)
     return false
   }
 
@@ -284,7 +266,7 @@ async function hostGame () {
     // names that /list-sessions doesn't show (running Game Sessions).
     if (await isListedSessionName(sessionName)) {
       const error = `Game session '${sessionName}' already exists. Choose a different name.`
-      log(`❌ Failed to create Game Session: ${error}`)
+      logError(`❌ Failed to create Game Session: ${error}`)
       await hostOptions.showHostingProblem(error)
       return
     }
@@ -305,7 +287,7 @@ async function hostGame () {
 
   const { error, status } = await server.createSession(choice)
   if (error) {
-    log(`❌ Failed to create Game Session: ${error}`)
+    logError(`❌ Failed to create Game Session: ${error}`)
     if (status === 409 || (status !== undefined && hostOptions.hostOptionsAreOpen())) {
       await hostOptions.showHostingProblem(error)
     }
@@ -348,7 +330,7 @@ document.getElementById('joinGameBtn').onclick = async () => {
 document.getElementById('startGameBtn').onclick = async () => {
   const { data, error } = await server.startSession(sessionName)
   if (error) {
-    log(`❌ Failed to start game: ${error}`)
+    logError(`❌ Failed to start game: ${error}`)
     return
   }
   log(`🎮 ${data.message || 'Game started!'}`)

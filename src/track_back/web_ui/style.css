@@ -645,18 +645,6 @@ body.in-game #songTimeline {
   white-space: nowrap;
 }
 
-.log-newest {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.log-newest > div {
-  display: inline;
-}
-
 .log-lines {
   max-height: 200px;
   overflow-y: auto;
