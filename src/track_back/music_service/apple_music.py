@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -20,6 +21,8 @@ COVER_SIZE_PX = 300
 COVER_TIMEOUT_SECONDS = 5
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
 YEAR_LOOKUP_TIMEOUT_SECONDS = 5
+SONG_SETTLE_SECONDS = 0.2
+SONG_READ_ATTEMPTS = 5
 DEFAULT_STORE_COUNTRY = "US"
 DEFAULTS_PATH = "defaults"
 VERSION_SUFFIX = re.compile(r"\s*(\([^()]*\)|\[[^\[\]]*\]|\s-\s.*)$")
@@ -67,7 +70,32 @@ class AppleMusicAdapter(AbstractMusicServiceAdapter):
         self._cover_store = cover_store
 
     def current_song(self) -> Song:
-        """Get the currently playing song."""
+        """Get the currently playing song.
+
+        Right after a skip, Music.app may still report some of the previous
+        track's properties, so the song is read until two reads agree.
+        """
+        reading = self._read_song_info()
+        for _ in range(SONG_READ_ATTEMPTS - 1):
+            time.sleep(SONG_SETTLE_SECONDS)
+            previous, reading = reading, self._read_song_info()
+            if reading == previous:
+                break
+        track_name, artist_name, release_year = reading
+
+        release_year_int = int(release_year) if release_year.isdigit() else 0
+        if release_year_int == 0:
+            release_year_int = _lookup_release_year(track_name, artist_name)
+
+        return Song(
+            title=track_name,
+            artist=artist_name,
+            release_year=release_year_int,
+            album_cover_url=self._current_cover_url(),
+        )
+
+    def _read_song_info(self) -> tuple[str, str, str]:
+        """Read the current track's title, artist and year from Music.app."""
         separator = "TrackBackSeparator"
         script = f"""
     tell application "Music"
@@ -96,17 +124,7 @@ class AppleMusicAdapter(AbstractMusicServiceAdapter):
                 f"Failed to parse the current song information. "
                 f"Output was '{result.stdout}'. Check if a song is playing!"
             ) from err
-
-        release_year_int = int(release_year) if release_year.isdigit() else 0
-        if release_year_int == 0:
-            release_year_int = _lookup_release_year(track_name, artist_name)
-
-        return Song(
-            title=track_name,
-            artist=artist_name,
-            release_year=release_year_int,
-            album_cover_url=self._current_cover_url(),
-        )
+        return track_name, artist_name, release_year
 
     def _current_cover_url(self) -> str:
         """Return the URL of the current track's cover, or "" if it has none."""

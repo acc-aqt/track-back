@@ -9,6 +9,7 @@ import pytest
 
 from track_back.game.game_logic import GameLogic
 from track_back.game.player import Player
+from track_back.music_service import apple_music
 from track_back.music_service.apple_music import AppleMusicAdapter
 from track_back.music_service.covers import COVER_URL_PREFIX, CoverStore
 from track_back.music_service.error import MusicServiceError
@@ -68,6 +69,7 @@ class FakeMac:
         self.sips_works = sips_works
         self.sips_missing = sips_missing
         self.export_hangs = export_hangs
+        self.readings: list[tuple[str, str, str]] = []
 
     def run(
         self, args: list[str], **_kwargs: object
@@ -81,8 +83,13 @@ class FakeMac:
         if "TrackBackSeparator" in script:
             if not self.playing:
                 return self._done("No song is currently playing")
+            title, artist, year = (
+                self.readings.pop(0)
+                if len(self.readings) > 1
+                else (self.readings or [("Yesterday", "The Beatles", self.year)])[0]
+            )
             return self._done(
-                f"YesterdayTrackBackSeparatorThe BeatlesTrackBackSeparator{self.year}"
+                f"{title}TrackBackSeparator{artist}TrackBackSeparator{year}"
             )
         if "player state is playing" in script:
             return self._done(str(self.playing).lower())
@@ -133,6 +140,7 @@ def fake_mac(
     always = staticmethod(lambda: True)
     monkeypatch.setattr(AppleMusicAdapter, "running_on_macos", always)
     monkeypatch.setattr(AppleMusicAdapter, "music_app_is_running", always)
+    monkeypatch.setattr(apple_music, "SONG_SETTLE_SECONDS", 0)
 
     def adapter_on(mac: FakeMac) -> AppleMusicAdapter:
         monkeypatch.setattr(subprocess, "run", mac.run)
@@ -209,6 +217,36 @@ def test_current_song_while_paused_raises_without_starting_playback(
         adapter.current_song()
 
     assert not mac.started_playback()
+
+
+def _song_reads(mac: FakeMac) -> int:
+    return sum("TrackBackSeparator" in script for script in mac.scripts)
+
+
+def test_song_read_halfway_through_a_skip_is_read_again(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+) -> None:
+    mac = FakeMac(artwork=None)
+    mac.readings = [
+        ("Yesterday", "ABBA", "1974"),
+        ("Waterloo", "ABBA", "1974"),
+        ("Waterloo", "ABBA", "1974"),
+    ]
+    adapter = fake_mac(mac)
+
+    song = adapter.current_song()
+
+    assert (song.title, song.artist, song.release_year) == ("Waterloo", "ABBA", 1974)
+
+
+def test_settled_song_is_read_twice(
+    fake_mac: Callable[[FakeMac], AppleMusicAdapter],
+) -> None:
+    mac = FakeMac(artwork=None)
+    adapter = fake_mac(mac)
+
+    assert adapter.current_song().title == "Yesterday"
+    assert _song_reads(mac) == 2
 
 
 def _streamed_track_without_year(locale: str = "en_DE") -> FakeMac:
